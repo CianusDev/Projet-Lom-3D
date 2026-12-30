@@ -46,6 +46,13 @@ function moto(c: number): Lot {
   return l;
 }
 
+/** Chaise en plastique : on s'assied tourné vers -z. */
+function chaise(l: Lot, c: number): void {
+  l.boite(0, 0.42, 0, 0.42, 0.04, 0.4, c);
+  l.boite(0, 0.68, 0.2, 0.42, 0.45, 0.03, c);
+  for (const u of [-0.18, 0.18]) for (const v of [-0.17, 0.17]) l.boite(u, 0.21, v, 0.03, 0.42, 0.03, c);
+}
+
 function objet(sorte: number, r: () => number): Lot {
   const l = new Lot();
   switch (SORTES_OBJET[sorte]) {
@@ -129,6 +136,94 @@ function objet(sorte: number, r: () => number): Lot {
       for (let k = 0; k < 7; k++) l.ajouter(new THREE.SphereGeometry(0.3, 6, 4).scale(1, 0.5, 1), en((r() - 0.5) * 0.5, 0.42 + r() * 0.15, -1 + r() * 1.8), choisir(r, [0x2f8f8a, 0x3a6f9a, 0x4f8a5a]));
       break;
     }
+    case 'kiosque': {
+      // Cabine de tôle peinte : crédit de téléphone, café, boissons.
+      const [c, d] = choisir(r, [[0xf2c21c, 0x25282c], [0x2a6fb8, 0xf0eee6], [0x1f8a55, 0xf2c21c], [0xc9472f, 0xf0eee6], [0x7fb0b8, 0x3a5560], [0xd98a3a, 0x6a3a24]] as const);
+      l.boite(0, 0.09, 0, 2.1, 0.18, 1.6, 0x9b9489);
+      l.motif = 36;
+      for (const x of [-0.98, 0.98]) l.boite(x, 1.25, 0, 0.05, 2.15, 1.5, c, 0x8a6a48);
+      l.boite(0, 1.25, -0.73, 2, 2.15, 0.05, c, 0x8a6a48);
+      l.boite(0, 0.7, 0.73, 2, 1.05, 0.05, c, 0x8a6a48);
+      l.motif = 0;
+      l.boite(0, 2.42, 0, 2.3, 0.08, 1.8, 0x8d8f8e);
+      l.boite(0, 2.18, 0.74, 2, 0.32, 0.06, d);
+      l.boite(0, 1.24, 0.82, 2, 0.05, 0.42, 0x8a6240);
+      // Volet relevé, tenu par deux tiges.
+      l.boite(0, 2.12, 1.14, 1.9, 0.04, 0.85, d, d, 0.32);
+      l.eclat = 0.9;
+      l.boite(0, 1.6, -0.68, 1.9, 1.3, 0.03, 0x5a4a3c);
+      for (const y of [1.3, 1.68]) {
+        l.boite(0, y, -0.55, 1.85, 0.03, 0.24, 0x8a6240);
+        for (let k = 0; k < 9; k++) l.boite(-0.82 + k * 0.205, y + 0.13, -0.55, 0.13, 0.17 + r() * 0.1, 0.13, choisir(r, [0xd8412f, 0xf2b632, 0x2f77b5, 0x3c9a5f, 0xefe6d5, 0xe07b2c]));
+      }
+      l.eclat = 12;
+      l.boite(0, 2.3, 0, 0.7, 0.04, 0.06, 0xfff4dc);
+      l.eclat = 0;
+      for (let k = 0; k < 4; k++) l.ajouter(cyl(0.06, 0.06, 0.2, 7), en(-0.7 + k * 0.22, 1.36, 0.82), choisir(r, [0xe8e2d2, 0xb3261e, 0xd8b04a]));
+      break;
+    }
+    case 'terrasse': {
+      // Buvette de trottoir : table, chaises, parasol délavé.
+      const c = choisir(r, [0xb3261e, 0xf0eee6, 0x1c5fb0, 0x2b8a5c]), p = choisir(r, [0xc9572f, 0xe0b23a, 0x3f7fb0, 0xd8cdb6, 0x4a8a62]);
+      l.ajouter(cyl(0.03, 0.03, 2.35, 6), en(0, 1.17, 0), 0x9a9fa2);
+      for (let k = 0; k < 8; k++) l.ajouter(new THREE.ConeGeometry(1.45, 0.48, 1, 1, true, (k * Math.PI) / 4, Math.PI / 4), en(0, 2.28, 0), k % 2 ? p : 0xe9e1cf);
+      l.boite(0, 0.72, 0, 0.8, 0.04, 0.8, c);
+      for (const x of [-0.33, 0.33]) for (const z of [-0.33, 0.33]) l.boite(x, 0.36, z, 0.04, 0.72, 0.04, c);
+      for (let k = 0; k < 4; k++) l.ajouter(cyl(0.03, 0.035, 0.24, 7), en((r() - 0.5) * 0.55, 0.86, (r() - 0.5) * 0.55), choisir(r, [0x4a6a2a, 0x7a4a20, 0xd8dcdd]));
+      for (let k = 0; k < 4; k++) {
+        const a = k * 1.571 + 0.35;
+        l.matrice.makeRotationY(a).setPosition(Math.sin(a) * 0.95, 0, Math.cos(a) * 0.95);
+        chaise(l, c);
+      }
+      l.matrice.identity();
+      break;
+    }
+    case 'linge': {
+      // Corde à linge entre deux piquets.
+      for (const x of [-1.8, 1.8]) l.boite(x, 0.95, 0, 0.06, 1.9, 0.06, 0x7a5a3c);
+      l.boite(0, 1.8, 0, 3.6, 0.012, 0.012, 0xd8d2c4);
+      for (let x = -1.6; x < 1.5;) {
+        const w = 0.3 + r() * 0.65, h = 0.5 + r() * 0.65, c = choisir(r, [0xd8412f, 0xf2b632, 0x2f77b5, 0x3c9a5f, 0xefe6d5, 0xefe6d5, 0xd96c9c, 0x7a4fa0, 0x8fc4d8]);
+        l.boite(x + w / 2, 1.8 - h / 2, 0, w, h, 0.02, c);
+        if (r() < 0.4) l.boite(x + w / 2, 1.8 - h * 0.7, 0, w, 0.07, 0.026, 0xf0eee6);
+        x += w + 0.07;
+      }
+      break;
+    }
+    case 'couture': {
+      // Machine à coudre à pédale sous un petit auvent.
+      l.boite(0, 0.72, 0, 1, 0.05, 0.5, 0x8a6240);
+      for (const x of [-0.42, 0.42]) l.boite(x, 0.36, 0, 0.05, 0.72, 0.42, 0x25282a);
+      l.boite(0.05, 0.86, 0, 0.42, 0.07, 0.13, 0x1c1d20);
+      l.boite(0.2, 0.97, 0, 0.09, 0.26, 0.11, 0x1c1d20);
+      l.boite(-0.02, 1.08, 0, 0.42, 0.08, 0.1, 0x1c1d20);
+      l.ajouter(cyl(0.1, 0.1, 0.03, 10).rotateZ(Math.PI / 2), en(0.28, 1.03, 0), 0x9a9fa2);
+      l.boite(-0.3, 0.78, 0.05, 0.42, 0.06, 0.52, choisir(r, [0xd96c9c, 0xf2b632, 0x2f77b5]));
+      for (const x of [-0.95, 0.95]) for (const z of [-0.75, 0.75]) l.boite(x, 1.1, z, 0.05, 2.2, 0.05, 0x7a5a3c);
+      l.boite(0, 2.2, 0, 2.2, 0.03, 1.8, choisir(r, [0x2f6fb5, 0xd9702a, 0xc9b99a]), 0x8a6a48, 0.1);
+      for (let k = 0; k < 4; k++) l.boite(-0.7 + k * 0.45, 1.7, -0.74, 0.36, 0.85, 0.03, choisir(r, [0xd8412f, 0xf2b632, 0x3c9a5f, 0x7a4fa0, 0xe07b2c]));
+      l.boite(0, 0.43, -0.45, 0.4, 0.05, 0.32, 0x8a6240);
+      for (const x of [-0.15, 0.15]) l.boite(x, 0.21, -0.45, 0.04, 0.42, 0.26, 0x64432b);
+      break;
+    }
+    case 'bois':
+      for (let k = 0; k < 24; k++) l.ajouter(cyl(0.05 + r() * 0.03, 0.06, 0.95, 6).rotateX(Math.PI / 2), en(-0.55 + (k % 8) * 0.155, 0.07 + Math.floor(k / 8) * 0.125, (r() - 0.5) * 0.14), choisir(r, [0x7a5a3c, 0x8a6a48, 0x64482f]));
+      // Foyer à trois pierres et marmite noircie.
+      for (let k = 0; k < 3; k++) l.boite(0.95 + Math.sin(k * 2.1) * 0.2, 0.09, 0.2 + Math.cos(k * 2.1) * 0.2, 0.15, 0.18, 0.15, 0x6a6258);
+      l.ajouter(new THREE.SphereGeometry(0.25, 10, 7).scale(1, 0.8, 1), en(0.95, 0.36, 0.2), 0x232120);
+      l.ajouter(cyl(0.2, 0.2, 0.03, 10), en(0.95, 0.56, 0.2), 0xa9adb0);
+      break;
+    case 'bassines':
+      // Lessive et eau de la journée.
+      for (let k = 0; k < 4; k++) {
+        const x = -0.55 + (k % 2) * 0.62 + r() * 0.1, z = k < 2 ? -0.25 : 0.32, c = choisir(r, [0x2f77b5, 0xb3261e, 0x3c9a5f, 0xb9bfc4, 0xd96c9c]);
+        l.ajouter(cyl(0.29, 0.21, 0.2, 14), en(x, 0.1, z), c);
+        l.ajouter(cyl(0.26, 0.26, 0.02, 14), en(x, 0.195, z), r() < 0.5 ? 0xb9c9cc : choisir(r, [0xefe6d5, 0x8fc4d8, 0xf2b632]));
+      }
+      l.ajouter(cyl(0.16, 0.13, 0.3, 12), en(0.6, 0.15, 0.1), 0x25282c);
+      l.ajouter(new THREE.SphereGeometry(0.27, 10, 8), en(0.55, 0.27, -0.45), 0xa0583a);
+      l.ajouter(cyl(0.12, 0.14, 0.1, 10), en(0.55, 0.55, -0.45), 0x8a4a30);
+      break;
     case 'paillote': {
       // Buvette de plage : toit de paille, tables et chaises.
       l.ajouter(cyl(0.09, 0.11, 2.9, 8), en(0, 1.45, 0), 0x8a6a48);
@@ -142,9 +237,7 @@ function objet(sorte: number, r: () => number): Lot {
       for (let k = 0; k < 4; k++) {
         const a = k * 1.57 + 0.4, m = new THREE.Matrix4().makeRotationY(a).setPosition(Math.sin(a) * 1.1, 0, Math.cos(a) * 1.1);
         l.matrice.copy(m);
-        l.boite(0, 0.42, 0, 0.42, 0.04, 0.4, c);
-        l.boite(0, 0.68, 0.2, 0.42, 0.45, 0.03, c);
-        for (const u of [-0.18, 0.18]) for (const v of [-0.17, 0.17]) l.boite(u, 0.21, v, 0.03, 0.42, 0.03, c);
+        chaise(l, c);
       }
       l.matrice.identity();
       break;
@@ -154,6 +247,8 @@ function objet(sorte: number, r: () => number): Lot {
 }
 
 const VARIANTES = 3;
+/** Objets assez hauts pour manquer s'ils disparaissent trop tôt. */
+const GRANDS: string[] = ['kiosque', 'terrasse', 'linge', 'couture'];
 const TEINTES_MOTO = [0xa32018, 0x1c1d20, 0x1f4a8a, 0x1c1d20, 0x7a1a24, 0x2f6b4a, 0xb9bfc2];
 
 export function creerObjets(troncons: Troncons): void {
@@ -162,8 +257,8 @@ export function creerObjets(troncons: Troncons): void {
   SORTES_OBJET.forEach((nom, s) => {
     const ici = OBJETS.filter((o) => o.sorte === s);
     if (!ici.length || nom === 'chevalet' || nom === 'affiche') return;
-    const n = nom === 'moto' ? TEINTES_MOTO.length : VARIANTES;
-    const loin = nom === 'moto' ? 70 : nom === 'pirogue' || nom === 'paillote' ? Infinity : 60;
+    const n = nom === 'moto' ? TEINTES_MOTO.length : GRANDS.includes(nom) ? 6 : VARIANTES;
+    const loin = nom === 'moto' ? 70 : nom === 'pirogue' || nom === 'paillote' ? Infinity : GRANDS.includes(nom) ? 110 : 60;
     for (let v = 0; v < n; v++) {
       const geo = (nom === 'moto' ? moto(TEINTES_MOTO[v]!) : objet(s, hasard(s * 31 + v * 7 + 3))).geometrie();
       troncons.instances(ici.filter((_, i) => (i * 5) % n === v), geo, mat, pose, ombres, 0, loin);

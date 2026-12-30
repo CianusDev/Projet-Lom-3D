@@ -283,6 +283,7 @@ function lancer(): void {
     const vers = pilotage.actif ? camera.direction : image.cap;
     ambiance.avancer(dt, camera.objet, sujet.x, sujet.z, { x: sujet.x - Math.sin(vers) * portee, z: sujet.z - Math.cos(vers) * portee });
     monde.troncons.avancer(sujet.x, sujet.z);
+    monde.animaux.avancer(dt, sujet, dangers, ambiance.nuit);
     monde.lueurs.opacity = ambiance.nuit * 0.75;
     monde.lueurs.visible = ambiance.nuit > 0.01;
     monde.eau.opacity = Math.min(0.92, ambiance.mouille * 1.4);

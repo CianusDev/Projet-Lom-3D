@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { hasard, Lot } from '../outils';
 import { TETES } from './ambiance';
+import { Animaux } from './animaux';
 import { creerBatiments } from './batiments';
 import { creerDecor } from './decor';
 import { CarteSol, materiauCouche, materiauDecor, materiauSol } from './materiaux';
@@ -234,7 +235,7 @@ function creerCocotiers(troncons: Troncons): void {
   planter(troncons, 'cocotier', (c) => c.cocotiers, [[lot.geometrie(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })]]);
 }
 
-export interface Monde { lueurs: THREE.MeshBasicMaterial; eau: THREE.MeshStandardMaterial; troncons: Troncons }
+export interface Monde { lueurs: THREE.MeshBasicMaterial; eau: THREE.MeshStandardMaterial; troncons: Troncons; animaux: Animaux }
 
 export function creerMonde(scene: THREE.Scene, rendu: THREE.WebGLRenderer): Monde {
   const troncons = new Troncons();
@@ -249,6 +250,7 @@ export function creerMonde(scene: THREE.Scene, rendu: THREE.WebGLRenderer): Mond
   creerObjets(troncons);
   creerPoteaux(troncons);
   creerBordures(troncons);
-  scene.add(creerSol(eau, troncons, carte), creerMer(), ...creerLointain(troncons), troncons.racine);
-  return { lueurs, eau, troncons };
+  const animaux = new Animaux();
+  scene.add(animaux.racine, creerSol(eau, troncons, carte), creerMer(), ...creerLointain(troncons), troncons.racine);
+  return { lueurs, eau, troncons, animaux };
 }

@@ -152,7 +152,7 @@ export const ETALS: (Oriente & { sorte: number })[] = [];
 /** Marchandise de chaque étal ; l'indice est ETALS[i].sorte. */
 export const SORTES_ETAL = ['legumes', 'fruits', 'vetements', 'epices', 'chaussures', 'sacs', 'poisson', 'pain', 'essence', 'telephone', 'marmites', 'friperie', 'boissons', 'charbon'] as const;
 /** Objets posés au bord des rues et sur la plage ; l'indice est OBJETS[i].sorte. */
-export const SORTES_OBJET = ['moto', 'charrette', 'pneus', 'sable', 'futs', 'banc', 'chevalet', 'ordures', 'bidons', 'parpaings', 'pirogue', 'paillote', 'affiche'] as const;
+export const SORTES_OBJET = ['moto', 'charrette', 'pneus', 'sable', 'futs', 'banc', 'chevalet', 'ordures', 'bidons', 'parpaings', 'pirogue', 'paillote', 'affiche', 'kiosque', 'terrasse', 'linge', 'couture', 'bois', 'bassines'] as const;
 export const OBJETS: (Oriente & { sorte: number })[] = [];
 export const TROUS: (Cercle & { profondeur: number })[] = [];
 
@@ -304,6 +304,24 @@ function meubler(): void {
       if (libre(x, z, 2.4, 2)) ajouter(objet.pirogue, x, z, 1.2, 0.42 + (r() - 0.5) * 0.5);
     }
   }
+  // La vie loin du marché : kiosques, buvettes, lessive, couturiers. Le marché, lui, est déjà plein.
+  RUES.forEach((rue) => {
+    for (const cote of [-1, 1]) for (let d = 4 + r() * 5; ; d += 3 + r() * 5) {
+      const s = surRue(rue, d);
+      if (!s) break;
+      const calme = rue.demi < 4.2 && !trunk(rue);
+      const sorte = trunk(rue)
+        ? parmi([objet.terrasse, objet.kiosque, objet.banc, objet.moto])
+        : parmi(calme
+          ? [objet.terrasse, objet.terrasse, objet.kiosque, objet.linge, objet.linge, objet.couture, objet.bois, objet.bassines, objet.bassines, objet.banc]
+          : [objet.terrasse, objet.terrasse, objet.kiosque, objet.kiosque, objet.couture, objet.banc, objet.moto]);
+      const rayon = sorte === objet.kiosque ? 1.25 : sorte === objet.terrasse ? 1.3 : sorte === objet.linge ? 0.5 : sorte === objet.moto ? 0.75 : 0.8;
+      const e = rue.demi + rayon + 0.1 + r() * (trunk(rue) ? 2.5 : 1.2);
+      const x = s.x - s.dz * cote * e, z = s.z + s.dx * cote * e;
+      if (versMarche(x, z) < 110 || r() < (trunk(rue) ? 0.65 : 0.25) || !libre(x, z, rayon, 0.6)) continue;
+      ajouter(sorte, x, z, rayon, Math.atan2(s.dz * cote, -s.dx * cote) + (r() - 0.5) * (sorte === objet.kiosque ? 0.06 : 0.35));
+    }
+  });
   RUES.forEach((rue) => {
     if (trunk(rue) || (rue.revetement === 'bitume' && r() < 0.4)) return;
     for (let d = 14 + r() * 20; ; d += 24 + r() * 30) {
