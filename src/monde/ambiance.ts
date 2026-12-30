@@ -11,9 +11,9 @@ const HEURES_PAR_SECONDE = 1 / 60;
 
 /** Couleurs selon la hauteur du soleil en degrés : [hauteur, zénith, horizon, soleil, force du soleil, force du ciel]. */
 const PALETTE: [number, number, number, number, number, number][] = [
-  [-16, 0x0a1024, 0x24222e, 0xff7a30, 0, 1.0],
-  [-7, 0x18244a, 0x70463f, 0xff7a30, 0, 1.1],
-  [-1, 0x3d5688, 0xe5844a, 0xff7a30, 0, 1.25],
+  [-16, 0x0a1024, 0x24222e, 0xff7a30, 0, 2.3],
+  [-7, 0x18244a, 0x70463f, 0xff7a30, 0, 1.9],
+  [-1, 0x3d5688, 0xe5844a, 0xff7a30, 0, 1.6],
   [3, 0x5279b0, 0xf6a860, 0xff9548, 1.6, 1.5],
   [10, 0x3088c4, 0xfadcaa, 0xffbf80, 3.2, 1.9],
   [28, 0x1484c4, 0xf0ecd4, 0xffe2b6, 4.2, 2.1],
@@ -181,7 +181,7 @@ export class Ambiance {
       this.soleil.color.set(0x8aa4dc);
       this.soleil.intensity = 0.55 * THREE.MathUtils.smoothstep(-s.hauteur, 1, 12) * (1 - 0.8 * gris);
     }
-    this.cielLumiere.color.copy(zenith).lerp(new THREE.Color(0xffffff), 0.68 * (1 - nuit) + 0.12);
+    this.cielLumiere.color.copy(zenith).lerp(new THREE.Color(0xffffff), 0.68 * (1 - nuit) + 0.12 + 0.12 * nuit);
     this.cielLumiere.groundColor.copy(horizon).lerp(new THREE.Color(0xb98a5c), 0.5).multiplyScalar(1 - nuit * 0.55);
     this.cielLumiere.intensity = force(5) * (1 - 0.18 * gris);
     this.rendu.toneMappingExposure = 1.08 + 0.12 * nuit;

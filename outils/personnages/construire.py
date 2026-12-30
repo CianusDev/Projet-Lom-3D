@@ -13,6 +13,7 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 
+import pilote
 from motifs import motif, rvb, toile
 
 # Le paquet Python ne déclare pas les types de cette fonction : sans eux, l'appel échoue.
@@ -651,6 +652,7 @@ def animations():
             un = {'S': a['S'][k:k + 1], 'pelvis': a['pelvis'][k:k + 1]}
             sq.main(un, 'R', lambda _, P, b=bat: P[I['R UpperArm']] + np.array([-0.24, -0.02 + 0.10 * b, 0.44]), (-0.5, -0.8, -0.2), (-0.35, 0.35 - 0.95 * (1 - bat), 1), (0, -1, -0.2 - 0.6 * bat))
         c[f'{g}.appelle'] = a
+    c |= pilote.clips(H, F, OS, I, PARENT, base, rot_axe, moyenne_rot)
     return c, {'h': H, 'f': F}
 
 
@@ -886,7 +888,7 @@ def main():
         # Position telle que : point = R * sommet + d
         d = P - np.einsum('nbij,bj->nbi', c['S'], S.O)
         q = quaternions(c['S'])
-        som['clips'][nom] = {'debut': ecrire(np.concatenate([np.round(q * 32767), np.round(d * 8000)], 2).astype('<i2')), 'images': len(q), 'duree': round(c['duree'], 4), 'vitesse': round(c['vitesse'], 4)}
+        som['clips'][nom] = {'debut': ecrire(np.concatenate([np.round(q * 32767), np.round(d * 8000)], 2).astype('<i2')), 'images': len(q), 'duree': round(c['duree'], 4), 'vitesse': round(c['vitesse'], 4), 'unique': c.get('unique', False)}
         print(f'{nom:16s} {len(q):3d} images, {c["duree"]:.2f} s, {c["vitesse"]:.2f} m/s')
     (SORTIE / 'personnages.bin').write_bytes(b''.join(blocs))
     for i, t in enumerate(TENUES):

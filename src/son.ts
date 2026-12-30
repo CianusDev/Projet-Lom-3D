@@ -65,7 +65,10 @@ export class SonMoto {
   private readonly vent: GainNode;
   private readonly averse: GainNode;
   private readonly ruissellement: GainNode;
-  private readonly bruit: AudioBuffer;
+  readonly bruit: AudioBuffer;
+  /** Moto garée, moteur coupé. */
+  coupe = false;
+  private readonly crissement: GainNode;
   private charge = 0;
   private repos = 0;
 
@@ -97,6 +100,7 @@ export class SonMoto {
 
     this.bruit = boucleBruit(ctx);
     [this.roulement, this.filtreSol] = this.souffle('bandpass', 400);
+    [this.crissement] = this.souffle('bandpass', 1500);
     [this.vent] = this.souffle('lowpass', 500);
     [this.averse] = this.souffle('highpass', 2600);
     [this.ruissellement] = this.souffle('bandpass', 700);
@@ -117,7 +121,13 @@ export class SonMoto {
     return [g, filtre];
   }
 
-  avancer(e: EtatMoto, gaz: number, dt: number, pluie = 0): void {
+  /** Boucle de moteur au ralenti rapide, reprise pour les véhicules de la circulation. */
+  get tamponMoteur(): AudioBuffer {
+    return this.boucles[1]!.source.buffer!;
+  }
+
+  /** `glisse` : 0 à 1, pneus bloqués au freinage. */
+  avancer(e: EtatMoto, gaz: number, dt: number, pluie = 0, glisse = 0): void {
     const t = this.ctx.currentTime;
     const vers = (p: AudioParam, v: number, tau = 0.03) => p.setTargetAtTime(v, t, tau);
     const { regime, passage } = e.moteur;
@@ -130,7 +140,8 @@ export class SonMoto {
     });
     const haut = regime / 8000;
     vers(this.filtre.frequency, 500 + 900 * haut + 3200 * this.charge * (0.4 + haut));
-    vers(this.moteur.gain, 0.34 + 0.1 * haut + 0.22 * this.charge);
+    vers(this.moteur.gain, this.coupe ? 0 : 0.34 + 0.1 * haut + 0.22 * this.charge, this.coupe ? 0.12 : 0.03);
+    vers(this.crissement.gain, glisse * (e.sol.nom === 'terre' ? 0.05 : 0.16) * (1 - 0.6 * e.mouille), 0.04);
 
     const v = Math.abs(e.vitesse);
     const terre = e.sol.nom === 'terre';
@@ -154,6 +165,12 @@ export class SonMoto {
   choc(vitesse: number): void {
     this.coup(Math.min(0.9, vitesse * 0.12), 120);
     this.eclat(Math.min(0.5, vitesse * 0.06), 1800, 0.12);
+  }
+
+  /** Bruit d'un pas ; `force` de 0 à 1. */
+  pas(force: number, terre: boolean): void {
+    this.eclat(0.05 + 0.1 * force, terre ? 420 + Math.random() * 120 : 820 + Math.random() * 260, terre ? 0.09 : 0.05);
+    if (force > 0.5) this.coup(0.05 * force, 90);
   }
 
   private coup(niveau: number, f: number): void {

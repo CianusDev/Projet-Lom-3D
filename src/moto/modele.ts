@@ -142,8 +142,11 @@ export class ModeleMoto {
   private readonly pied: THREE.Group;
   /** 0 = pied gauche sur le repose-pied, 1 = pied au sol. */
   private appui = 0;
+  /** Faux quand la moto est garée sur sa béquille, sans personne dessus. */
+  occupee = true;
   readonly phare = new THREE.SpotLight(0xfff0d0, 0, 45, 0.5, 0.65, 1.3);
   private angleRoues = 0;
+  private bequille = 0;
   /** Personnage détaillé, chargé après le début : il prend la place du conducteur en formes simples. */
   private personnage: Conducteur | null = null;
 
@@ -284,7 +287,10 @@ export class ModeleMoto {
     // À l'arrêt, le pied gauche se pose et la moto s'appuie un peu de ce côté.
     const arret = Math.abs(e.vitesse) < 0.9 ? 1 : 0;
     this.appui += (arret - this.appui) * (1 - Math.exp(-dt * 9));
-    this.racine.rotation.set(0, e.cap, e.inclinaison + this.appui * 0.05);
+    this.bequille += (Number(!this.occupee) - this.bequille) * (1 - Math.exp(-dt * 7));
+    this.racine.rotation.set(0, e.cap, e.inclinaison + this.appui * 0.05 + this.bequille * 0.1);
+    this.conducteur.visible = this.occupee && !this.personnage;
+    if (this.personnage) this.personnage.racine.visible = this.occupee;
     this.tete.rotation.set(0, -e.direction * 0.4, -e.inclinaison * 0.45);
     this.caisse.position.y = milieu;
     this.caisse.rotation.x = tangage;
@@ -305,8 +311,8 @@ export class ModeleMoto {
     this.angleRoues -= (e.vitesse * dt) / R;
     this.roueAvant.rotation.x = this.roueArriere.rotation.x = this.angleRoues;
     this.matieres.feu!.emissiveIntensity = frein > 0 ? 3 : 0.25 + 0.9 * nuit;
-    this.matieres.phare!.emissiveIntensity = 0.6 + 1.6 * nuit;
-    this.phare.intensity = 95 * nuit;
+    this.matieres.phare!.emissiveIntensity = 0.6 + (this.occupee ? 1.6 * nuit : 0);
+    this.phare.intensity = this.occupee ? 95 * nuit : 0;
   }
 
   private poserMembres(): void {

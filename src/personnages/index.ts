@@ -1,5 +1,6 @@
 /** Point d'entrée des personnages : le jeu crée `Personnages`, appelle `charger`, puis `avancer` à chaque image. */
 import * as THREE from 'three';
+import type { Disque } from '../circulation/trafic';
 import { hauteurEn, marge, RUES } from '../monde/plan';
 import type { ModeleMoto } from '../moto/modele';
 import type { Niveau } from '../qualite';
@@ -28,6 +29,8 @@ interface Passant {
 }
 
 export interface Joueur { x: number; z: number; cap: number; vitesse: number }
+/** Ce devant quoi un piéton s'écarte : moto, voiture, coureur. `demi` : largeur du passage à lui laisser. */
+export interface Danger extends Joueur { demi: number }
 
 const rampe = (h: number, a: number, b: number) => Math.min(1, Math.max(0, (h - a) / (b - a)));
 /** Part des gens dehors selon l'heure et la pluie, de 0 à 1. */
@@ -48,7 +51,10 @@ export class Personnages {
   readonly racine = new THREE.Group();
   /** Le vendeur de glaces, pour y accrocher le son de sa trompe. Null tant qu'il n'est pas là. */
   glacier: { x: number; z: number } | null = null;
-  private foule: Foule | null = null;
+  /** Null tant que les personnages ne sont pas chargés. */
+  foule: Foule | null = null;
+  /** Dangers proches de la personne en cours, réutilisé pour ne rien allouer. */
+  private dangers: readonly Danger[] = [];
   private passants: Passant[] = [];
   private fixes: { p: Personne; f: (typeof FIXES)[number]; rang: number; x: number; z: number }[] = [];
   private vendeur: Passant | null = null;
@@ -140,7 +146,8 @@ export class Personnages {
     return false;
   }
 
-  avancer(dt: number, camera: THREE.PerspectiveCamera, j: Joueur, heure: number, pluie: number): void {
+  avancer(dt: number, camera: THREE.PerspectiveCamera, j: Joueur, heure: number, pluie: number, dangers: readonly Danger[], surMoto = true): void {
+    this.dangers = dangers;
     const foule = this.foule;
     if (!foule) return;
     const debut = this.temps === 0;
@@ -170,26 +177,39 @@ export class Personnages {
       s.p.visible = s.rang < (s.f.quand === 'marche' ? marche : rue);
       if (!s.p.visible || s.f.modele === 'marchande') continue;
       const dx = j.x - s.x, dz = j.z - s.z, l = Math.hypot(dx, dz);
-      if (l < 30) {
-        const [ex, ez] = this.ecarter(s.p.x - s.x, s.p.z - s.z, s.x, s.z, j, dt);
+      if (l < 60) {
+        const [ex, ez] = this.ecarter(s.p.x - s.x, s.p.z - s.z, s.x, s.z, dt);
         s.p.x = s.x + ex;
         s.p.z = s.z + ez;
       }
       if (!s.f.client) continue;
       const g = s.f.clip.startsWith('f.') ? 'f' : 'h';
-      foule.jouer(s.p, l < 26 && l > 3 ? `${g}.appelle` : `${g}.attente`);
-      if (l < 26) s.p.cap = tourner(s.p.cap, capVers(dx, dz), dt * 3);
+      foule.jouer(s.p, surMoto && l < 26 && l > 3 ? `${g}.appelle` : `${g}.attente`);
+      if (surMoto && l < 26) s.p.cap = tourner(s.p.cap, capVers(dx, dz), dt * 3);
     }
     foule.avancer(dt, camera);
   }
 
-  /** Un piéton laisse passer la moto : il recule de côté, sans entrer dans un mur, puis revient. */
-  private ecarter(ex: number, ez: number, x: number, z: number, j: Joueur, dt: number): [number, number] {
+  /** Un piéton laisse passer ce qui arrive : il recule de côté, sans entrer dans un mur, puis revient. */
+  private ecarter(ex: number, ez: number, x: number, z: number, dt: number): [number, number] {
+    let attend = false;
+    for (const d of this.dangers) {
+      if (Math.abs(d.x - x - ex) > 18 || Math.abs(d.z - z - ez) > 18) continue;
+      const r = this.eviter(ex, ez, x, z, d, dt);
+      if (r === 'attend') attend = true;
+      else if (r) return r;
+    }
+    const r = attend ? 1 : Math.exp(-dt * 0.9);
+    return [ex * r, ez * r];
+  }
+
+  /** Nouvel écart devant ce danger, `attend` s'il vaut mieux ne pas revenir, ou null s'il ne gêne pas. */
+  private eviter(ex: number, ez: number, x: number, z: number, j: Danger, dt: number): [number, number] | 'attend' | null {
     const px = x + ex, pz = z + ez;
     const sx = -Math.sin(j.cap) * Math.sign(j.vitesse || 1), sz = -Math.cos(j.cap) * Math.sign(j.vitesse || 1);
     const devant = (px - j.x) * sx + (pz - j.z) * sz;
     const cote = (px - j.x) * -sz + (pz - j.z) * sx;
-    const couloir = 1.15;
+    const couloir = j.demi;
     const v = Math.abs(j.vitesse);
     if (devant > -1.3 && devant < 1.8 + v * 0.9 && Math.abs(cote) < couloir) {
       const s = (cote >= 0 ? 1 : -1) * dt * (1.4 + v * 0.45);
@@ -197,13 +217,25 @@ export class Personnages {
         const nx = ex - sz * k, nz = ez + sx * k;
         if (marge(x + nx, z + nz) > ESPACE - 0.1) return [nx, nz];
       }
-      return [ex, ez];
+      return 'attend';
     }
     const r = Math.exp(-dt * 0.9);
     const nx = ex * r, nz = ez * r;
     // Revenir dans le passage de la moto n'aurait pas de sens.
     const c2 = (x + nx - j.x) * -sz + (z + nz - j.z) * sx;
-    return devant > -1.6 && devant < 4 + v && Math.abs(c2) < couloir + 0.15 ? [ex, ez] : [nx, nz];
+    return devant > -1.6 && devant < 4 + v && Math.abs(c2) < couloir + 0.15 ? 'attend' : null;
+  }
+
+  /** Gens debout autour d'un point, sous forme d'obstacles ronds pour la circulation et le joueur à pied. */
+  autour(x: number, z: number, portee: number): Disque[] {
+    const sortie: Disque[] = [];
+    const ajouter = (p: Personne) => {
+      if (p.visible && Math.abs(p.x - x) < portee && Math.abs(p.z - z) < portee) sortie.push({ x: p.x, z: p.z, r: 0.24, vx: 0, vz: 0, masse: 70 });
+    };
+    for (const q of this.passants) ajouter(q.p);
+    for (const f of this.fixes) ajouter(f.p);
+    if (this.vendeur) ajouter(this.vendeur.p);
+    return sortie;
   }
 
   private marcher(q: Passant, j: Joueur, dt: number, foule: Foule): void {
@@ -223,7 +255,7 @@ export class Personnages {
       s.x += dx;
       s.z += dz;
     }
-    [q.ex, q.ez] = this.ecarter(q.ex, q.ez, s.x, s.z, j, dt);
+    [q.ex, q.ez] = this.ecarter(q.ex, q.ez, s.x, s.z, dt);
     q.p.x = s.x + q.ex;
     q.p.z = s.z + q.ez;
     const cap = q.sens > 0 ? s.cap : s.cap + Math.PI;

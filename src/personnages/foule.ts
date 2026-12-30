@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { TEMPS } from '../monde/materiaux';
 import { textureOmbre } from '../monde/textures';
-import { ECHELLE_POS, type Donnees, type NomClip, type NomModele } from './donnees';
+import { ECHELLE_POS, imagesDe, type Donnees, type NomClip, type NomModele } from './donnees';
 
 export interface Personne {
   modele: NomModele;
@@ -24,8 +24,13 @@ export interface Personne {
   /** Passage en douceur d'une animation à l'autre : ligne de départ et avancement. */
   ancienne: number;
   fondu: number;
+  /** Inclinaison sur le côté, en radians, pour ceux qui roulent. */
+  roulis?: number;
+  /** Vrai sur un véhicule : visible d'aussi loin que lui, sans ombre ronde aux pieds. */
+  porte?: boolean;
 }
 
+const AVANT = new THREE.Vector3(0, 0, 1);
 const FONDU = 0.3;
 /** Au-delà, on dessine le modèle léger, puis plus rien. */
 const LOIN = { bas: [7, 45], moyen: [11, 65], eleve: [18, 95] } as const;
@@ -71,6 +76,7 @@ export class Foule {
   private readonly vue = new THREE.Frustum();
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
+  private readonly roulis = new THREE.Quaternion();
   private readonly p = new THREE.Vector3();
   private readonly e = new THREE.Vector3();
   private readonly boule = new THREE.Sphere(new THREE.Vector3(), 1.25);
@@ -124,11 +130,20 @@ export class Foule {
   /** Change d'animation avec un court fondu. */
   jouer(p: Personne, clip: NomClip): void {
     if (p.clip === clip) return;
-    const c = this.donnees.clips[p.clip];
-    p.ancienne = c.debut + Math.floor(((p.t / c.duree) % 1) * c.images);
+    p.ancienne = imagesDe(this.donnees.clips[p.clip], p.t)[0];
     p.fondu = 0;
     p.clip = clip;
     p.t = 0;
+  }
+
+  /** Vrai quand un geste joué une seule fois est arrivé au bout. */
+  fini(p: Personne): boolean {
+    const c = this.donnees.clips[p.clip];
+    return c.unique && p.t >= c.duree;
+  }
+
+  duree(clip: NomClip): number {
+    return this.donnees.clips[clip].duree;
   }
 
   vitesse(clip: NomClip): number {
@@ -163,6 +178,11 @@ export class Foule {
     this.lots.set(modele, l);
   }
 
+  private tourner(p: Personne): THREE.Quaternion {
+    this.q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, p.cap + Math.PI);
+    return p.roulis ? this.q.multiply(this.roulis.setFromAxisAngle(AVANT, -p.roulis)) : this.q;
+  }
+
   avancer(dt: number, camera: THREE.PerspectiveCamera): void {
     camera.updateMatrixWorld();
     this.vue.setFromProjectionMatrix(this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -179,21 +199,19 @@ export class Foule {
       p.fondu = Math.min(1, p.fondu + dt / FONDU);
       if (!p.visible) continue;
       const d = Math.hypot(p.x - camera.position.x, p.z - camera.position.z);
-      if (d > fin) continue;
+      if (d > (p.porte ? 140 : fin)) continue;
       this.boule.center.set(p.x, p.y + 1, p.z);
       // Tout près, on garde aussi ceux qui sont hors champ : leur ombre peut être visible.
       if (d > 6 && !this.vue.intersectsSphere(this.boule)) continue;
       const mesh = this.lots.get(p.modele)![d < pres ? 0 : 1];
       const i = mesh.count++;
-      this.m.compose(this.p.set(p.x, p.y, p.z), this.q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, p.cap + Math.PI), this.e.setScalar(p.taille));
+      this.m.compose(this.p.set(p.x, p.y, p.z), this.tourner(p), this.e.setScalar(p.taille));
       mesh.setMatrixAt(i, this.m);
-      const c = this.donnees.clips[p.clip];
-      const f = ((p.t / c.duree) % 1) * c.images;
-      const a = Math.floor(f);
+      const [a, b, f] = imagesDe(this.donnees.clips[p.clip], p.t);
       const anim = mesh.geometry.attributes.aAnim as THREE.InstancedBufferAttribute;
-      if (p.fondu < 1 && p.ancienne >= 0) anim.setXYZW(i, p.ancienne, c.debut + a, p.fondu * p.fondu * (3 - 2 * p.fondu), p.tenue);
-      else anim.setXYZW(i, c.debut + a, c.debut + ((a + 1) % c.images), f - a, p.tenue);
-      if (ombres < this.ombres.instanceMatrix.count && d < 40) {
+      if (p.fondu < 1 && p.ancienne >= 0) anim.setXYZW(i, p.ancienne, a, p.fondu * p.fondu * (3 - 2 * p.fondu), p.tenue);
+      else anim.setXYZW(i, a, b, f, p.tenue);
+      if (!p.porte && ombres < this.ombres.instanceMatrix.count && d < 40) {
         this.m.makeTranslation(p.x, p.y + 0.015, p.z);
         this.ombres.setMatrixAt(ombres++, this.m);
       }
