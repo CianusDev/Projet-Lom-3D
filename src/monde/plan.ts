@@ -56,8 +56,8 @@ export interface Sol {
   resistanceVitesse: number;
 }
 
-export const PAVES: Sol = { nom: 'pavés', adherence: 7.2, freinage: 7.5, resistance: 0.25, resistanceVitesse: 0 };
-export const SABLE: Sol = { nom: 'terre', adherence: 4.4, freinage: 4.6, resistance: 1.1, resistanceVitesse: 0.06 };
+export const PAVES: Sol = { nom: 'pavés', adherence: 10.5, freinage: 7.5, resistance: 0.25, resistanceVitesse: 0 };
+export const SABLE: Sol = { nom: 'terre', adherence: 7, freinage: 4.6, resistance: 1.1, resistanceVitesse: 0.06 };
 
 export function solEn(x: number, z: number): Sol {
   if (Math.abs(x) > RUE.demiChaussee || Math.abs(z) > RUE.demiLongueur - 3) return SABLE;

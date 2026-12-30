@@ -24,7 +24,8 @@ export const MOTO = {
   trainee: 0.0045,
   freinMoteur: 0.7,
   vitesseRecul: 1.4,
-  courbureMax: 1 / 2.4,
+  /** Demi-tour au pas dans un rayon de 1,5 m, guidon braqué à fond. */
+  courbureMax: 1 / 1.5,
 } as const;
 
 const G = 9.81;
@@ -75,14 +76,15 @@ export function avancer(e: EtatMoto, c: Commandes, dt: number): void {
   avancerVitesse(e, c, sol, dt);
   e.acceleration += ((e.vitesse - v0) / dt - e.acceleration) * lissage(dt, 0.08);
 
-  // Plus on roule vite, plus la moto met de temps à basculer.
+  // Plus on roule vite, plus la moto met de temps à basculer ; elle se redresse plus vite qu'elle ne penche.
   const v = Math.abs(e.vitesse);
-  e.direction += (c.direction - e.direction) * lissage(dt, 0.12 + 0.006 * v);
+  const relache = Math.abs(c.direction) < Math.abs(e.direction) || c.direction * e.direction < 0;
+  e.direction += (c.direction - e.direction) * lissage(dt, relache ? 0.06 + 0.002 * v : 0.08 + 0.004 * v);
   const adherence = sol.adherence * (1 - 0.35 * c.frein);
   e.courbure = e.direction * Math.min(MOTO.courbureMax, adherence / Math.max(v * v, 0.01));
   e.cap -= e.vitesse * e.courbure * dt;
   const cible = -Math.atan((e.vitesse * v * e.courbure) / G);
-  e.inclinaison += (cible - e.inclinaison) * lissage(dt, 0.09);
+  e.inclinaison += (cible - e.inclinaison) * lissage(dt, 0.07);
 
   e.x -= Math.sin(e.cap) * e.vitesse * dt;
   e.z -= Math.cos(e.cap) * e.vitesse * dt;

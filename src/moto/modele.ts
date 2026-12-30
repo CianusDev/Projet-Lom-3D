@@ -13,9 +13,28 @@ const DEMI = MOTO.empattement / 2;
 const R = MOTO.rayonRoue;
 const CUISSE = 0.434;
 const TIBIA = 0.476;
+const BRAS = 0.325;
 const HANCHE = V(-0.1, 0.88, 0.2);
 const CHEVILLE_REPOS = V(-0.18, 0.37, 0.1);
 const CHEVILLE_SOL = V(-0.36, 0.1, 0.02);
+
+/** Deux segments dessinés le long de +y, reliés par un genou ou un coude. */
+interface Articulation { haut: THREE.Group; bas: THREE.Group; l1: number; l2: number }
+
+/** Relie `a` à `b` en pliant l'articulation du côté indiqué par `sens`. */
+function plier(m: Articulation, a: THREE.Vector3, b: THREE.Vector3, sens: THREE.Vector3): void {
+  const axe = b.clone().sub(a);
+  const d = Math.min(axe.length(), m.l1 + m.l2 - 0.003);
+  axe.normalize();
+  const long = (m.l1 ** 2 - m.l2 ** 2 + d * d) / (2 * d);
+  const ecart = Math.sqrt(Math.max(0, m.l1 ** 2 - long ** 2));
+  const cote = sens.clone().addScaledVector(axe, -sens.dot(axe)).normalize();
+  const milieu = a.clone().addScaledVector(axe, long).addScaledVector(cote, ecart);
+  m.haut.position.copy(a);
+  m.haut.quaternion.setFromUnitVectors(HAUT, milieu.clone().sub(a).normalize());
+  m.bas.position.copy(milieu);
+  m.bas.quaternion.setFromUnitVectors(HAUT, b.clone().sub(milieu).normalize());
+}
 
 interface Matieres { [nom: string]: THREE.MeshStandardMaterial }
 
@@ -117,8 +136,8 @@ export class ModeleMoto {
   private readonly matieres = creerMatieres();
   /** Séparée du corps : elle regarde dans les virages et disparaît en vue conducteur. */
   readonly tete = new THREE.Group();
-  private readonly cuisse: THREE.Group;
-  private readonly tibia: THREE.Group;
+  private readonly jambe: Articulation;
+  private readonly bras: (Articulation & { cote: number })[];
   private readonly pied: THREE.Group;
   /** 0 = pied gauche sur le repose-pied, 1 = pied au sol. */
   private appui = 0;
@@ -192,13 +211,6 @@ export class ModeleMoto {
     t.piece('casque', new THREE.SphereGeometry(0.142, 28, 18, 0, 2 * Math.PI, 0, 1.85).scale(0.95, 1, 1.08), 0, 1.61, 0.03, 0.12);
     t.piece('visiere', new THREE.SphereGeometry(0.146, 20, 8, Math.PI * 1.18, Math.PI * 0.64, 1.25, 0.32).scale(0.95, 1, 1.12), 0, 1.61, 0.025);
     for (const s of [-1, 1]) {
-      const epaule = V(s * 0.19, 1.36, 0.09);
-      const coude = V(s * 0.33, 1.13, -0.03);
-      const main = V(s * 0.325, 1.065, -0.32);
-      c.membre('chemise', epaule, epaule.clone().lerp(coude, 0.62), 0.062, 0.058);
-      c.membre('peau', epaule.clone().lerp(coude, 0.55), coude, 0.045, 0.04);
-      c.membre('peau', coude, main, 0.04, 0.03);
-      c.galbe('peau', main.x, main.y, main.z, 0.08, 0.07, 0.1);
       if (s < 0) continue; // la jambe gauche est articulée, voir plus bas
       const hanche = V(s * 0.1, 0.88, 0.2);
       const genou = V(s * 0.19, 0.74, -0.2);
@@ -212,17 +224,34 @@ export class ModeleMoto {
     crane.position.copy(cou).negate();
     this.tete.position.copy(cou);
     this.tete.add(crane);
-    const segment = (longueur: number, ra: number, rb: number) => {
+    const segment = (dessin: (j: Atelier) => void) => {
       const j = new Atelier();
-      j.membre('pantalon', V(0, 0, 0), V(0, longueur, 0), ra, rb);
-      return j.monter(m);
+      dessin(j);
+      const g = j.monter(m);
+      this.conducteur.add(g);
+      return g;
     };
-    this.cuisse = segment(CUISSE, 0.092, 0.066);
-    this.tibia = segment(TIBIA, 0.064, 0.048);
+    this.jambe = {
+      haut: segment((j) => j.membre('pantalon', V(0, 0, 0), V(0, CUISSE, 0), 0.092, 0.066)),
+      bas: segment((j) => j.membre('pantalon', V(0, 0, 0), V(0, TIBIA, 0), 0.064, 0.048)),
+      l1: CUISSE, l2: TIBIA,
+    };
+    this.bras = [-1, 1].map((cote) => ({
+      cote,
+      haut: segment((j) => {
+        j.membre('chemise', V(0, 0, 0), V(0, BRAS * 0.62, 0), 0.066, 0.058);
+        j.membre('peau', V(0, BRAS * 0.55, 0), V(0, BRAS, 0), 0.045, 0.04);
+      }),
+      bas: segment((j) => {
+        j.membre('peau', V(0, 0, 0), V(0, BRAS, 0), 0.04, 0.03);
+        j.galbe('peau', 0, BRAS, 0, 0.08, 0.1, 0.07);
+      }),
+      l1: BRAS, l2: BRAS,
+    }));
     const p = new Atelier();
     p.galbe('semelle', 0, -0.045, -0.07, 0.095, 0.08, 0.27);
     this.pied = p.monter(m);
-    this.conducteur.add(this.tete, this.cuisse, this.tibia, this.pied);
+    this.conducteur.add(this.tete, this.pied);
 
     this.roueAvant = creerRoue(m);
     this.roueArriere = creerRoue(m);
@@ -243,36 +272,34 @@ export class ModeleMoto {
     const arret = Math.abs(e.vitesse) < 0.9 ? 1 : 0;
     this.appui += (arret - this.appui) * (1 - Math.exp(-dt * 9));
     this.racine.rotation.set(0, e.cap, e.inclinaison + this.appui * 0.05);
-    this.poserJambe();
     this.tete.rotation.set(0, -e.direction * 0.4, -e.inclinaison * 0.45);
     this.caisse.position.y = milieu;
     this.caisse.rotation.x = tangage;
     this.roueArriere.position.y = R + solArriere;
     this.roueAvant.position.y = R - 0.9 + (solAvant - e.avant);
-    // À basse vitesse on braque le guidon ; plus vite, c'est l'inclinaison qui fait tourner.
-    const braquage = Math.atan(MOTO.empattement * e.courbure);
+    // Le guidon affiché braque plus que l'angle physique, minuscule dès 30 km/h, pour que le geste se voie.
+    const braquage = e.direction * (0.2 + 0.46 * Math.exp(-Math.abs(e.vitesse) / 7));
     this.guidon.rotation.y = -braquage;
+    this.poserMembres();
     this.conducteur.rotation.set(0, 0, -e.inclinaison * 0.16);
     this.angleRoues -= (e.vitesse * dt) / R;
     this.roueAvant.rotation.x = this.roueArriere.rotation.x = this.angleRoues;
     this.matieres.feu!.emissiveIntensity = frein > 0 ? 3 : 0.25;
   }
 
-  /** Place la jambe gauche entre la hanche et la cheville, genou vers l'avant. */
-  private poserJambe(): void {
+  private poserMembres(): void {
     const cheville = CHEVILLE_REPOS.clone().lerp(CHEVILLE_SOL, this.appui);
-    const axe = cheville.clone().sub(HANCHE);
-    const d = Math.min(axe.length(), CUISSE + TIBIA - 0.005);
-    axe.normalize();
-    const long = (CUISSE ** 2 - TIBIA ** 2 + d * d) / (2 * d);
-    const plie = Math.sqrt(Math.max(0, CUISSE ** 2 - long ** 2));
-    const avant = V(-0.25, 0.3, -1);
-    avant.addScaledVector(axe, -avant.dot(axe)).normalize();
-    const genou = HANCHE.clone().addScaledVector(axe, long).addScaledVector(avant, plie);
-    this.cuisse.position.copy(HANCHE);
-    this.cuisse.quaternion.setFromUnitVectors(HAUT, genou.clone().sub(HANCHE).normalize());
-    this.tibia.position.copy(genou);
-    this.tibia.quaternion.setFromUnitVectors(HAUT, cheville.clone().sub(genou).normalize());
+    plier(this.jambe, HANCHE, cheville, V(-0.25, 0.3, -1));
     this.pied.position.copy(cheville);
+
+    // Les mains restent sur les poignées ; l'épaule avance quand le guidon s'éloigne.
+    for (const b of this.bras) {
+      const main = V(b.cote * 0.325, 0.185, 0.075).applyAxisAngle(HAUT, this.guidon.rotation.y).add(this.guidon.position);
+      const epaule = V(b.cote * 0.19, 1.36, 0.09);
+      const vers = main.clone().sub(epaule);
+      const manque = Math.min(0.1, Math.max(0, vers.length() - 2 * BRAS * 0.985));
+      epaule.addScaledVector(vers.normalize(), manque);
+      plier(b, epaule, main, V(b.cote * 0.9, -0.7, 0.3));
+    }
   }
 }

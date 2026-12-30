@@ -31,7 +31,7 @@ export class CameraMoto {
     this.secousse *= Math.exp(-dt * 5);
     const v = Math.abs(e.vitesse);
     const ecart = Math.atan2(Math.sin(e.cap - this.cap), Math.cos(e.cap - this.cap));
-    this.cap += ecart * (1 - Math.exp(-dt * (2.2 + v * 0.22)));
+    this.cap += ecart * (1 - Math.exp(-dt * (3 + v * 0.26)));
     const milieu = (e.avant + e.arriere) / 2;
     this.hauteur += (milieu - this.hauteur) * (1 - Math.exp(-dt * 9));
 
@@ -39,15 +39,17 @@ export class CameraMoto {
     const portrait = Math.max(0, 1 - c.aspect);
     let fov: number;
     if (this.vue === 'conducteur') {
-      const cote = Math.sin(e.inclinaison) * 1.55;
-      const h = 1.6 * Math.cos(e.inclinaison) + milieu;
+      // Le conducteur compense un peu l'inclinaison de la moto, voir modele.ts.
+      const penche = e.inclinaison * 0.84;
+      const cote = Math.sin(penche) * 1.55;
+      const h = 1.6 * Math.cos(penche) + milieu;
       const sx = Math.sin(e.cap), cx = Math.cos(e.cap);
       c.position.set(e.x - cx * cote + sx * 0.14, h, e.z + sx * cote + cx * 0.14);
       const tangage = Math.atan2(e.avant - e.arriere, 1.27) * 0.6;
       this.cible.set(c.position.x - sx * 10, h - 3.6 + tangage * 10, c.position.z - cx * 10);
       c.up.set(0, 1, 0);
       c.lookAt(this.cible);
-      c.rotateZ(e.inclinaison * 0.45);
+      c.rotateZ(e.inclinaison * 0.6);
       fov = 68 + v * 0.5 + portrait * 18;
     } else {
       const sx = Math.sin(this.cap), cx = Math.cos(this.cap);

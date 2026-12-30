@@ -8,7 +8,7 @@ const TOUCHES: Record<string, 'gaz' | 'frein' | 'gauche' | 'droite'> = {
   ArrowLeft: 'gauche', KeyA: 'gauche',
   ArrowRight: 'droite', KeyD: 'droite',
 };
-const COURSE = 62; // pixels de glissement pour braquer à fond
+const COURSE = 48; // pixels de glissement pour braquer à fond
 
 export class Pilotage {
   private readonly touches = new Set<string>();
@@ -42,7 +42,7 @@ export class Pilotage {
       const dx = e.clientX - x0;
       if (Math.abs(dx) > COURSE) x0 = e.clientX - Math.sign(dx) * COURSE;
       const s = Math.max(-1, Math.min(1, (e.clientX - x0) / COURSE));
-      this.tactile.direction = Math.sign(s) * Math.abs(s) ** 1.3;
+      this.tactile.direction = Math.sign(s) * Math.abs(s) ** 1.15;
       curseur.style.setProperty('--x', `${s * 44}px`);
     };
     zone.addEventListener('pointerdown', (e) => {

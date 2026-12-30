@@ -90,4 +90,15 @@ describe('moto', () => {
     }
     expect(Math.abs(e.x)).toBeLessThan(RUE.demiLargeur + 12);
   });
+
+  it('tourne serré : 1,5 m de rayon au pas, moins de 13 m à 40 km/h', () => {
+    const rayon = (v: number) => {
+      const e = nouvelEtat(0, 45);
+      e.vitesse = v;
+      rouler(e, { gaz: 0.3, direction: 1 }, 0.6);
+      return 1 / e.courbure;
+    };
+    expect(rayon(2)).toBeLessThan(1.7);
+    expect(rayon(40 / 3.6)).toBeLessThan(13);
+  });
 });

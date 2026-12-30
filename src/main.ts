@@ -165,7 +165,7 @@ function lancer(): void {
 function interpoler(sortie: EtatMoto, a: EtatMoto, b: EtatMoto, t: number): void {
   Object.assign(sortie, b);
   // Le cap n'est jamais ramené entre -π et π, donc une interpolation simple suffit.
-  for (const k of ['x', 'z', 'cap', 'inclinaison', 'avant', 'arriere', 'courbure'] as const) sortie[k] = a[k] + (b[k] - a[k]) * t;
+  for (const k of ['x', 'z', 'cap', 'inclinaison', 'avant', 'arriere', 'courbure', 'direction'] as const) sortie[k] = a[k] + (b[k] - a[k]) * t;
 }
 
 /** Plan d'accueil : la caméra dérive lentement devant la moto à l'arrêt. */
