@@ -2,7 +2,7 @@
 
 Un jeu 3D dans le navigateur où l'on incarne un conducteur de zémidjan dans un quartier de Lomé.
 
-**État : monde vivant.** À pied ou à moto, au milieu de la circulation, dans un kilomètre carré du vrai centre de Lomé, du Grand Marché à la plage, avec étals, cycle jour/nuit, pluie et sons de rue. Ce qui est réel ou inventé est détaillé dans [docs/WORLD_LOME.md](docs/WORLD_LOME.md). Pas encore de mission.
+**État : monde vivant.** À pied ou à moto, au milieu de la circulation, dans un kilomètre carré du vrai centre de Lomé, du Grand Marché à la plage, avec étals, cycle jour/nuit, pluie et sons de rue. Ce qui est réel ou inventé est détaillé dans [docs/WORLD_LOME.md](docs/WORLD_LOME.md). On prend des clients et on négocie les courses ; pas encore d'histoire.
 
 ## Lancer le jeu
 
@@ -17,7 +17,7 @@ npm run dev
 
 | Commande | Effet |
 |---|---|
-| `npm test` | Teste la moto, la marche, la circulation et le quartier |
+| `npm test` | Teste la moto, la marche, la circulation, les courses et le quartier |
 | `npm run build` | Vérifie les types et crée le site dans `dist/` |
 | `npm run build:page-unique` | Met tout le jeu dans un seul fichier HTML |
 
@@ -30,6 +30,7 @@ npm run dev
 | Courir, sauter (à pied) | Maj, Espace | Courir, Sauter |
 | Freiner, puis reculer (à moto) | S ou Espace | Frein |
 | Regarder autour | Souris ; clic pour la capturer | Glisser à droite |
+| Annoncer un prix, refuser un client | 1 2 3, X (à l'arrêt près d'un client) | Toucher le prix |
 | Grande carte, destination | G, puis clic | Toucher la mini-carte |
 | Klaxonner | H | Klaxon |
 | Couper le son | M | Son |
@@ -50,7 +51,9 @@ npm run dev
 | `src/monde/decor.ts`, `objets.ts`, `mer.ts` | Étals, objets de rue, mer |
 | `src/personnages/peuplement.ts` | Qui se trouve où : étals, clients, groupes, trajets à pied ; aucune dépendance à three.js |
 | `src/personnages/index.ts` | Vie des personnages : horaires, marche, écart devant la moto |
-| `src/personnages/foule.ts` | Dessine toute la foule en quelques appels, animée par la carte graphique |
+| `src/personnages/garderobe.ts` | Tire au sort chaque personne : corps, tête, habits, accessoires, corpulence |
+| `src/personnages/tissus.ts` | Motifs de pagne et de chemise, couleurs, teints |
+| `src/personnages/foule.ts` | Dessine toute la foule en peu d'appels, animée par la carte graphique |
 | `src/personnages/conducteur.ts` | Conducteur dont les mains et les pieds suivent la moto |
 | `galerie.html` | Voir chaque personnage de près : `npm run dev`, puis `/galerie.html` |
 | `outils/personnages/` | Fabrique les personnages ; voir son README |
@@ -58,6 +61,8 @@ npm run dev
 | `src/moto/moteur.ts` | Régime et boîte de vitesses |
 | `src/joueur/joueur.ts` | Passage de la moto à la marche, chocs avec les véhicules |
 | `src/joueur/pieton.ts` | Marche, course, saut ; réglages en haut du fichier |
+| `src/courses/course.ts` | Règles des courses : prix, négociation, confort, pourboire. Les tarifs sont estimés, à corriger par des habitants |
+| `src/courses/client.ts`, `index.ts` | Client qui monte et descend, affichage, argent gardé dans le navigateur |
 | `src/circulation/reseau.ts` | Voies, carrefours et itinéraires, déduits des vraies rues |
 | `src/circulation/trafic.ts` | Conduite des véhicules ; types et fréquences en haut du fichier |
 | `src/circulation/formes.ts`, `rendu.ts`, `sons.ts` | Carrosseries, dessin groupé, moteurs et klaxons |

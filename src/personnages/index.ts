@@ -5,9 +5,10 @@ import { hauteurEn, marge, RUES } from '../monde/plan';
 import type { ModeleMoto } from '../moto/modele';
 import type { Niveau } from '../qualite';
 import { Conducteur } from './conducteur';
-import { chargerDonnees, chargerTenues, TENUES, type NomClip, type NomModele } from './donnees';
+import { chargerDonnees, chargerPeaux, type NomClip } from './donnees';
+import { groupe, type Groupe, type NomModele } from './garderobe';
 import { Foule, type Personne } from './foule';
-import { BOUCLES, capVers, ESPACE, FIXES, surBoucle, TABOURETS, type Boucle } from './peuplement';
+import { BOUCLES, capVers, ESPACE, FIXES, surBoucle, TABOURETS, type Boucle, type Fixe } from './peuplement';
 
 const PASSANTS: Record<Niveau, number> = { bas: 26, moyen: 42, eleve: 64 };
 /** Les passants vivent dans ce rayon autour du joueur ; plus loin, ils réapparaissent ailleurs. */
@@ -25,7 +26,8 @@ interface Passant {
   prochaine: number;
   rang: number;
   marche: NomClip;
-  arret: NomClip;
+  /** Point de la boucle à rejoindre d'abord, en ligne droite. */
+  rejoint?: { x: number; z: number } | null;
 }
 
 export interface Joueur { x: number; z: number; cap: number; vitesse: number }
@@ -41,11 +43,50 @@ export function presence(heure: number, pluie: number, quand: 'marche' | 'rue'):
     : Math.max(0.06, rampe(heure, 5, 7.5) * (1 - 0.45 * rampe(heure, 18.5, 20)) * (1 - 0.9 * rampe(heure, 21.5, 23.5))) * abri;
 }
 
-const allure = (m: NomModele, lent: boolean): [NomClip, NomClip] =>
-  m === 'porteuse' ? ['f.porte', 'f.porteAttente']
-  : m === 'jeune' || m === 'mere' || m === 'marchande' ? [lent ? 'f.flane' : 'f.marche', 'f.attente']
-  : m === 'glacier' ? ['h.pousse', 'h.pousse']
-  : [lent ? 'h.flane' : 'h.marche', lent ? 'h.attente' : 'h.telephone'];
+const parmi = <X>(l: readonly X[]): X => l[Math.floor(Math.random() * l.length)]!;
+const GESTES = {
+  h: {
+    marche: ['h.marche', 'h.marche', 'h.cool', 'h.presse', 'h.flane', 'h.lent'],
+    pause: ['h.telephone', 'h.message', 'h.regarde', 'h.gratte', 'h.etire', 'h.epoussette', 'h.patiente'],
+    parle: ['h.parle', 'h.discute', 'h.anime'], ecoute: ['h.ecoute', 'h.rit', 'h.attente', 'h.ecoute'],
+    attend: ['h.attente', 'h.patiente', 'h.message', 'h.regarde'],
+    vend: ['h.vend', 'h.vend', 'h.discute', 'h.attente', 'h.message', 'h.regarde'],
+  },
+  f: {
+    marche: ['f.marche', 'f.marche', 'f.cool', 'f.presse', 'f.flane', 'f.lent'],
+    pause: ['f.telephone', 'f.message', 'f.regarde', 'f.cheveux', 'f.patiente'],
+    parle: ['f.parle', 'f.discute', 'f.anime'], ecoute: ['f.ecoute', 'f.rit', 'f.attente', 'f.ecoute'],
+    attend: ['f.attente', 'f.patiente', 'f.message', 'f.regarde'],
+    vend: ['f.vend', 'f.vend', 'f.vend', 'f.discute', 'f.attente', 'f.anime', 'f.regarde'],
+  },
+  g: { marche: ['g.marche'], pause: ['g.signe', 'g.rit', 'g.attente'], parle: ['g.parle'], ecoute: ['g.rit', 'g.attente'], attend: ['g.attente', 'g.danse', 'g.parle'], vend: ['g.attente'] },
+  p: { marche: ['p.marche'], pause: ['p.signe', 'p.rit', 'p.attente'], parle: ['p.parle'], ecoute: ['p.rit', 'p.attente'], attend: ['p.attente', 'p.danse', 'p.parle'], vend: ['p.attente'] },
+} as const satisfies Record<Groupe, Record<string, readonly NomClip[]>>;
+
+/** Qui se promène, selon l'heure : les élèves aux heures d'école, moins d'enfants la nuit. */
+function auHasard(heure: number): NomModele {
+  const ecole = (heure > 6 && heure < 8.2) || (heure > 11.8 && heure < 15) || (heure > 16.8 && heure < 18.5);
+  const t = Math.random();
+  if (ecole && t < 0.2) return parmi(['ecolier', 'ecoliere']);
+  if (!ecole && heure > 7 && heure < 19.5 && t < 0.07) return parmi(['garcon', 'fille']);
+  return parmi<NomModele>(['homme', 'homme', 'homme', 'casquette', 'boubou', 'cadre', 'ancien', 'jeune', 'jeune', 'jeune', 'dame', 'dame', 'mere', 'porteuse', 'porteuse', 'aieule']);
+}
+
+/** Les gens fixes n'existent dans la foule que près du joueur ; plus loin, ce ne sont que des données. */
+const APPARAIT = 100, DISPARAIT = 115;
+
+interface Installe { f: Fixe; rang: number; p: Personne | null; prochain: number; angle: number; absent?: number }
+
+const tirer = () => 1 + Math.floor(Math.random() * 1e6);
+
+function choisirMarche(q: Passant): void {
+  const m = q.p.modele;
+  q.marche = m === 'porteuse' ? 'f.porte' : m === 'glacier' ? 'h.pousse' : m === 'ancien' ? 'h.lent' : m === 'aieule' ? 'f.lent'
+    : groupe(m) === 'g' && Math.random() < 0.3 ? 'g.court' : groupe(m) === 'p' && Math.random() < 0.3 ? 'p.court' : parmi(GESTES[groupe(m)].marche);
+  q.p.cadence = 0.93 + Math.random() * 0.14;
+  q.p.clip = q.marche;
+  q.p.fondu = 1;
+}
 
 export class Personnages {
   readonly racine = new THREE.Group();
@@ -56,7 +97,13 @@ export class Personnages {
   /** Dangers proches de la personne en cours, réutilisé pour ne rien allouer. */
   private dangers: readonly Danger[] = [];
   private passants: Passant[] = [];
-  private fixes: { p: Personne; f: (typeof FIXES)[number]; rang: number; x: number; z: number }[] = [];
+  private fixes: Installe[] = [];
+  private readonly orateurs = new Map<number, { qui: Installe | null; fin: number }>();
+  private revue = 0;
+  /** Clients pris en charge par une course. */
+  private readonly invites: Personne[] = [];
+  /** Celui qui discute du prix avec le joueur. */
+  interlocuteur: Personne | null = null;
   private vendeur: Passant | null = null;
   private tailleTenues = 0;
   private niveau: Niveau = 'moyen';
@@ -75,23 +122,17 @@ export class Personnages {
     const donnees = await chargerDonnees();
     const foule = new Foule(donnees);
     foule.habiller(await this.tenues());
-    moto.accueillir(await Conducteur.charger(donnees));
+    moto.accueillir(new Conducteur(donnees, foule));
     foule.niveau = this.niveau;
 
-    for (const f of FIXES) {
-      const choix = TENUES[f.modele];
-      const p = foule.ajouter({ modele: f.modele, tenue: choix[f.tenue % choix.length]!, x: f.x, z: f.z, y: hauteurEn(f.x, f.z), cap: f.cap, clip: f.clip, taille: 0.95 + Math.random() * 0.08 });
-      this.fixes.push({ p, f, rang: Math.random(), x: f.x, z: f.z });
-    }
+    this.fixes = FIXES.map((f) => ({ f, rang: Math.random(), p: null, prochain: 0, angle: f.ronde?.angle ?? 0 }));
     const passant = (modele: NomModele, rang: number): Passant => {
-      const lent = Math.random() < 0.4;
-      const [marche, arret] = allure(modele, lent);
-      const choix = TENUES[modele];
-      const p = foule.ajouter({ modele, tenue: choix[Math.floor(Math.random() * choix.length)]!, x: 0, z: 0, cap: 0, clip: marche, visible: false, taille: 0.94 + Math.random() * 0.1 });
-      return { p, boucle: BOUCLES[0]!, d: 0, sens: 1, ex: 0, ez: 0, pause: 0, prochaine: 5 + Math.random() * 40, rang, marche, arret };
+      const p = foule.ajouter({ modele, tenue: tirer(), x: 0, z: 0, cap: 0, clip: 'h.marche', visible: false });
+      const q: Passant = { p, boucle: BOUCLES[0]!, d: 0, sens: 1, ex: 0, ez: 0, pause: 0, prochaine: 5 + Math.random() * 40, rang, marche: 'h.marche' };
+      choisirMarche(q);
+      return q;
     };
-    const sortes: NomModele[] = ['homme', 'porteuse', 'jeune', 'casquette', 'homme', 'mere', 'boubou', 'jeune', 'homme', 'porteuse'];
-    for (let i = 0; i < PASSANTS.eleve; i++) this.passants.push(passant(sortes[i % sortes.length]!, i));
+    for (let i = 0; i < PASSANTS.eleve; i++) this.passants.push(passant(auHasard(12), i));
 
     // Le vendeur de glaces fait le tour de la rue du Grand Marché.
     const rue = RUES.find((r) => r.nom === 'Rue du Grand Marché');
@@ -119,19 +160,19 @@ export class Personnages {
   }
 
   private async tenues(): Promise<THREE.DataArrayTexture> {
-    this.tailleTenues = this.niveau === 'eleve' ? 1024 : 512;
-    return chargerTenues(this.tailleTenues);
+    this.tailleTenues = this.niveau === 'eleve' ? 640 : 384;
+    return chargerPeaux(this.tailleTenues);
   }
 
   regler(niveau: Niveau): void {
     this.niveau = niveau;
     if (!this.foule) return;
     this.foule.niveau = niveau;
-    if ((niveau === 'eleve') !== (this.tailleTenues === 1024)) void this.tenues().then((t) => this.foule!.habiller(t));
+    if ((niveau === 'eleve') !== (this.tailleTenues === 640)) void this.tenues().then((t) => this.foule!.habiller(t));
   }
 
   /** Remet un passant quelque part autour du joueur, hors de sa vue proche. */
-  private placer(q: Passant, j: Joueur, debut: boolean): boolean {
+  private placer(q: Passant, j: Joueur, debut: boolean, heure: number): boolean {
     const total = BOUCLES.reduce((s, b) => s + b.poids, 0);
     for (let essai = 0; essai < 24; essai++) {
       let t = Math.random() * total;
@@ -141,6 +182,9 @@ export class Personnages {
       const l = Math.hypot(s.x - j.x, s.z - j.z);
       if (l > BULLE || l < (debut ? 4 : 42)) continue;
       Object.assign(q, { boucle: b, d, sens: Math.random() < 0.5 ? 1 : -1, ex: 0, ez: 0, pause: 0 });
+      // Ce n'est jamais la même personne qui revient.
+      this.foule!.changer(q.p, auHasard(heure), tirer());
+      choisirMarche(q);
       return true;
     }
     return false;
@@ -153,14 +197,20 @@ export class Personnages {
     const debut = this.temps === 0;
     this.temps += dt;
     const nombre = PASSANTS[this.niveau] * presence(heure, pluie, 'rue');
-    for (const q of this.passants) {
+    for (const q of [...this.passants]) {
       const loin = Math.hypot(q.p.x - j.x, q.p.z - j.z);
-      if (q.rang >= nombre) {
+      if (q.rang === Infinity && loin > 45) {
+        // Ancien client, déjà loin : il ne reviendra pas.
+        foule.retirer(q.p);
+        this.passants.splice(this.passants.indexOf(q), 1);
+        continue;
+      }
+      if (q.rang !== Infinity && q.rang >= nombre) {
         // On ne fait disparaître quelqu'un que loin du joueur.
         if (loin > 40) q.p.visible = false;
         if (!q.p.visible) continue;
-      } else if (!q.p.visible || loin > BULLE + 8) {
-        q.p.visible = this.placer(q, j, debut);
+      } else if (q.rang !== Infinity && (!q.p.visible || loin > BULLE + 8)) {
+        q.p.visible = this.placer(q, j, debut, heure);
         if (!q.p.visible) continue;
         q.p.cap = NaN;
       }
@@ -173,21 +223,73 @@ export class Personnages {
       if (v.p.visible) this.marcher(v, j, dt, foule);
       this.glacier = v.p.visible ? v.p : null;
     }
-    for (const s of this.fixes) {
-      s.p.visible = s.rang < (s.f.quand === 'marche' ? marche : rue);
-      if (!s.p.visible || s.f.modele === 'marchande') continue;
-      const dx = j.x - s.x, dz = j.z - s.z, l = Math.hypot(dx, dz);
-      if (l < 60) {
-        const [ex, ez] = this.ecarter(s.p.x - s.x, s.p.z - s.z, s.x, s.z, dt);
-        s.p.x = s.x + ex;
-        s.p.z = s.z + ez;
+    this.revue -= dt;
+    if (this.revue <= 0) {
+      this.revue = 0.5;
+      for (const s of this.fixes) {
+        const l = Math.hypot(s.f.x - j.x, s.f.z - j.z), la = s.rang < (s.f.quand === 'marche' ? marche : rue) && !(s.absent && this.temps < s.absent);
+        if (!s.p && la && l < APPARAIT) {
+          s.p = foule.ajouter({ modele: s.f.modele, tenue: s.f.tenue, x: s.f.x, z: s.f.z, y: hauteurEn(s.f.x, s.f.z), cap: s.f.cap, clip: s.f.clip, cadence: 0.9 + Math.random() * 0.2 });
+          s.prochain = 2 + Math.random() * 8;
+        } else if (s.p && (!la || l > DISPARAIT)) {
+          foule.retirer(s.p);
+          s.p = null;
+        }
       }
-      if (!s.f.client) continue;
-      const g = s.f.clip.startsWith('f.') ? 'f' : 'h';
-      foule.jouer(s.p, surMoto && l < 26 && l > 3 ? `${g}.appelle` : `${g}.attente`);
-      if (surMoto && l < 26) s.p.cap = tourner(s.p.cap, capVers(dx, dz), dt * 3);
     }
+    for (const s of this.fixes) if (s.p) this.vivre(s, s.p, j, dt, foule, surMoto);
     foule.avancer(dt, camera);
+  }
+
+  /** Les gestes de ceux qui restent sur place : vendre, causer, attendre, jouer. */
+  private vivre(s: Installe, p: Personne, j: Joueur, dt: number, foule: Foule, surMoto: boolean): void {
+    const f = s.f, g = groupe(f.modele), gestes = GESTES[g];
+    const dx = j.x - f.x, dz = j.z - f.z, l = Math.hypot(dx, dz);
+    if (l > 60) return;
+    let x = f.x, z = f.z;
+    if (f.ronde) {
+      // Ils se courent après, en rond.
+      s.angle += (foule.vitesse(f.clip) * p.cadence * p.allure.taille * dt) / f.ronde.rayon;
+      x += Math.cos(s.angle) * f.ronde.rayon;
+      z += Math.sin(s.angle) * f.ronde.rayon;
+      p.cap = capVers(-Math.sin(s.angle), Math.cos(s.angle));
+    }
+    const vend = f.quand === 'marche' && !f.client;
+    if (l < 30 && f.modele !== 'marchande' && !(vend && f.assis)) {
+      const [ex, ez] = this.ecarter(p.x - x, p.z - z, x, z, dt);
+      p.x = x + ex;
+      p.z = z + ez;
+    } else {
+      p.x = x;
+      p.z = z;
+    }
+    if (f.ronde) return;
+    if (f.client && surMoto && l < 26) {
+      p.cap = tourner(p.cap, capVers(dx, dz), dt * 3);
+      if (l > 3 || p === this.interlocuteur) {
+        foule.jouer(p, p === this.interlocuteur ? (g === 'f' ? 'f.parle' : 'h.parle') : g === 'f' ? 'f.appelle' : 'h.appelle');
+        s.prochain = this.temps + 1;
+        return;
+      }
+    }
+    if (this.temps < s.prochain) return;
+    // On laisse finir le geste en cours avant d'en choisir un autre.
+    if (f.groupe !== undefined) {
+      const o = this.orateurs.get(f.groupe) ?? { qui: null, fin: 0 };
+      if (this.temps > o.fin || !o.qui?.p) {
+        const autres = this.fixes.filter((q) => q.f.groupe === f.groupe && q.p && q !== o.qui);
+        o.qui = autres.length ? parmi(autres) : s;
+        o.fin = this.temps + 4 + Math.random() * 6;
+        for (const q of this.fixes) if (q.f.groupe === f.groupe) q.prochain = Math.min(q.prochain, this.temps + Math.random() * 1.2);
+        this.orateurs.set(f.groupe, o);
+      }
+      foule.jouer(p, parmi(o.qui === s ? gestes.parle : gestes.ecoute));
+      s.prochain = o.fin + Math.random();
+      return;
+    }
+    const clip = f.assis ? parmi(['f.assis', 'f.assis', 'f.assiseRegarde'] as const) : parmi(vend ? (f.clip.endsWith('vend') || f.modele === 'marchande' ? gestes.vend : gestes.parle) : gestes.attend);
+    foule.jouer(p, clip);
+    s.prochain = this.temps + foule.duree(clip) * (1 + Math.floor(Math.random() * 2)) / p.cadence;
   }
 
   /** Un piéton laisse passer ce qui arrive : il recule de côté, sans entrer dans un mur, puis revient. */
@@ -233,27 +335,87 @@ export class Personnages {
       if (p.visible && Math.abs(p.x - x) < portee && Math.abs(p.z - z) < portee) sortie.push({ x: p.x, z: p.z, r: 0.24, vx: 0, vz: 0, masse: 70 });
     };
     for (const q of this.passants) ajouter(q.p);
-    for (const f of this.fixes) ajouter(f.p);
+    for (const p of this.invites) if (!p.porte) ajouter(p);
+    for (const f of this.fixes) if (f.p) ajouter(f.p);
     if (this.vendeur) ajouter(this.vendeur.p);
     return sortie;
   }
 
+  /** Clients visibles autour du joueur, pour la mini-carte et pour s'arrêter près d'eux. */
+  clients(): Personne[] {
+    return this.fixes.flatMap((s) => (s.f.client && s.p?.visible ? [s.p] : []));
+  }
+
+  /** Sort un client de la rue : la course s'occupe de lui, quelqu'un d'autre prendra sa place plus tard. */
+  prendre(p: Personne): void {
+    const s = this.fixes.find((q) => q.p === p);
+    if (!s) return;
+    s.p = null;
+    s.absent = this.temps + 150 + Math.random() * 120;
+    s.f = { ...s.f, tenue: tirer() };
+    this.invites.push(p);
+  }
+
+  /** Client retiré sans passer par la rue. */
+  oublier(p: Personne): void {
+    const i = this.invites.indexOf(p);
+    if (i >= 0) this.invites.splice(i, 1);
+  }
+
+  /** La course est finie : il rejoint la boucle de passants la plus proche et s'éloigne à pied. */
+  rendre(p: Personne, moto: { x: number; z: number; cap: number }): void {
+    this.oublier(p);
+    p.porte = false;
+    p.roulis = 0;
+    let mieux: { b: Boucle; d: number; x: number; z: number; l: number } | null = null;
+    for (const b of BOUCLES) for (let d = 0; d < b.longueur; d += 2) {
+      const s = surBoucle(b, d), a = Math.hypot(s.x - p.x, s.z - p.z);
+      // Descendu à gauche, il évite de retraverser la moto.
+      const droite = (s.x - moto.x) * Math.cos(moto.cap) - (s.z - moto.z) * Math.sin(moto.cap) > -0.4;
+      const l = a + (droite ? 8 : 0);
+      if (l < (mieux?.l ?? 60)) mieux = { b, d, x: s.x, z: s.z, l };
+    }
+    if (!mieux) { this.foule?.retirer(p); return; }
+    const q: Passant = { p, boucle: mieux.b, d: mieux.d, sens: Math.random() < 0.5 ? 1 : -1, ex: 0, ez: 0, pause: 0, prochaine: 30, rang: Infinity, marche: 'h.marche', rejoint: { x: mieux.x, z: mieux.z } };
+    choisirMarche(q);
+    this.passants.push(q);
+  }
+
   private marcher(q: Passant, j: Joueur, dt: number, foule: Foule): void {
+    if (q.rejoint) {
+      const dx = q.rejoint.x - q.p.x, dz = q.rejoint.z - q.p.z, l = Math.hypot(dx, dz);
+      const v = foule.vitesse(q.marche) * q.p.cadence * q.p.taille * q.p.allure.taille * dt;
+      foule.jouer(q.p, q.marche);
+      if (l > v + 0.05) {
+        q.p.x += (dx / l) * v;
+        q.p.z += (dz / l) * v;
+        q.p.cap = tourner(q.p.cap, capVers(dx, dz), dt * 6);
+        q.p.y = Math.max(-0.05, hauteurEn(q.p.x, q.p.z));
+        return;
+      }
+    }
     q.prochaine -= dt;
     if (q.pause > 0) {
       q.pause -= dt;
       if (q.pause <= 0) foule.jouer(q.p, q.marche);
     } else if (q.prochaine <= 0) {
       q.prochaine = 20 + Math.random() * 50;
-      q.pause = 3 + Math.random() * 5;
-      foule.jouer(q.p, q.arret);
-    } else q.d += q.sens * foule.vitesse(q.marche) * q.p.taille * dt;
+      const arret: NomClip = q.p.modele === 'porteuse' ? 'f.porteAttente' : q.p.modele === 'glacier' ? 'h.attente' : parmi(GESTES[groupe(q.p.modele)].pause);
+      q.pause = Math.min(9, foule.duree(arret) * (foule.duree(arret) < 4 ? 2 : 1));
+      foule.jouer(q.p, arret);
+    } else q.d += q.sens * foule.vitesse(q.marche) * q.p.cadence * q.p.taille * q.p.allure.taille * dt;
     const s = surBoucle(q.boucle, q.d);
     // Chacun tient sa droite, pour que ceux qui se croisent ne se traversent pas.
     const dx = Math.cos(s.cap) * q.sens * 0.24, dz = -Math.sin(s.cap) * q.sens * 0.24;
     if (marge(s.x + dx, s.z + dz) > ESPACE - 0.12) {
       s.x += dx;
       s.z += dz;
+    }
+    if (q.rejoint) {
+      // Il glisse peu à peu vers sa place dans la file.
+      q.ex = q.p.x - s.x;
+      q.ez = q.p.z - s.z;
+      q.rejoint = null;
     }
     [q.ex, q.ez] = this.ecarter(q.ex, q.ez, s.x, s.z, dt);
     q.p.x = s.x + q.ex;

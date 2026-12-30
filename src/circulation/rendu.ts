@@ -4,7 +4,7 @@ import { TEMPS } from '../monde/materiaux';
 import { hasard } from '../outils';
 import { hauteurEn } from '../monde/plan';
 import { textureOmbre } from '../monde/textures';
-import { TENUES, type NomModele } from '../personnages/donnees';
+import { groupe, type NomModele } from '../personnages/garderobe';
 import type { Foule, Personne } from '../personnages/foule';
 import { fabriquer, formeRoue, formeRoueFine, ROUES, VOLANT, type Plaque } from './formes';
 import { GABARITS, SORTES, type Sorte, type Vehicule } from './trafic';
@@ -67,7 +67,8 @@ function materiau(): THREE.MeshStandardMaterial {
   return m;
 }
 
-type Role = 'guidon' | 'passager' | 'volant';
+const ROLES = ['guidon', 'passager', 'volant'] as const;
+type Role = (typeof ROLES)[number];
 interface Cavalier { p: Personne; pris: Vehicule | null; role: Role }
 
 export class RenduTrafic {
@@ -161,10 +162,9 @@ export class RenduTrafic {
   /** Prépare les conducteurs et passagers des deux-roues, une fois les personnages chargés. */
   private asseoir(foule: Foule): void {
     const ajouter = (modele: NomModele, i: number, role: Role) => {
-      const choix = TENUES[modele];
-      const femme = modele === 'jeune';
+      const femme = groupe(modele) === 'f';
       const p = foule.ajouter({
-        modele, tenue: choix[(i * 5 + (i >> 2)) % choix.length]!, x: 0, z: 0, cap: 0, visible: false, porte: true,
+        modele, tenue: 1 + i * 7919 + ROLES.indexOf(role) * 104729, x: 0, z: 0, cap: 0, visible: false, porte: true,
         clip: role === 'passager' ? (femme ? 'f.passager' : 'h.passager') : role === 'volant' ? 'h.assis' : 'h.conduit',
       });
       this.cavaliers.push({ p, pris: null, role });

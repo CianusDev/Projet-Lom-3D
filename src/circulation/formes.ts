@@ -236,7 +236,7 @@ function caisse(a: Assemblage, c: Carrosserie): void {
         const largeur = i ? l * 1.55 : 0.5;
         a.boite('siege', s * l * 0.42, q.ceinture - 0.3, z - 0.24, largeur, 0.16, 0.5);
         a.boite('siege', s * l * 0.42, q.ceinture + (i ? -0.05 : 0.02), z + 0.05, largeur, i ? 0.48 : 0.62, 0.12, 0.14);
-        if (!i) a.boite('siege', s * l * 0.42, q.ceinture + 0.4, z + 0.11, 0.24, 0.16, 0.08, 0.14);
+        if (!i) a.boite('siege', s * l * 0.42, Math.min(q.ceinture + 0.4, q.toit! - 0.2), z + 0.11, 0.24, 0.13, 0.08, 0.14);
       }
     });
   }

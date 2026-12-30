@@ -6,6 +6,7 @@ import { SonsTrafic } from './circulation/sons';
 import { affluence, GABARITS, Trafic } from './circulation/trafic';
 import { Pilotage } from './commandes';
 import { Carte } from './interface/carte';
+import { Courses } from './courses';
 import { Avatar } from './joueur/avatar';
 import { Joueur, PORTEE_MOTO } from './joueur/joueur';
 import { vitessePieton } from './joueur/pieton';
@@ -87,6 +88,7 @@ function lancer(): void {
   const image = { ...joueur.moto };
   const pied = { x: 0, z: 0 };
   const recommencer = () => {
+    courses.recommencer();
     joueur.recommencer(ambiance.mouille);
     avant = { ...joueur.moto };
     camera.replacer(joueur.moto.cap);
@@ -130,7 +132,8 @@ function lancer(): void {
   });
   const agir = () => {
     // Sans personnage chargé, il n'y aurait personne à voir marcher.
-    if (personnages.foule) joueur.agir();
+    if (!personnages.foule) return;
+    if (courses.occupee) { if (joueur.vitesse < 1) courses.demanderAbandon(); } else joueur.agir();
   };
   const basculerCarte = () => {
     pilotage.relacher();
@@ -144,7 +147,8 @@ function lancer(): void {
   const pilotage = new Pilotage({ KeyP: () => {
     casePluie.checked = !casePluie.checked;
     basculerPluie();
-  }, KeyT: () => (ambiance.heure = (ambiance.heure + 1) % 24), KeyR: recommencer, KeyC: changerVue, KeyM: basculerSon, KeyG: basculerCarte, KeyF: agir, Enter: agir }, (actif) => {
+  }, KeyT: () => (ambiance.heure = (ambiance.heure + 1) % 24), KeyR: recommencer, KeyC: changerVue, KeyM: basculerSon, KeyG: basculerCarte, KeyF: agir, Enter: agir,
+    Digit1: () => courses.choisir(courses.course.contre === null ? 0 : 3), Digit2: () => courses.choisir(1), Digit3: () => courses.choisir(2), KeyX: () => courses.choisir(4) }, (actif) => {
     if (joueur.enSelle || !actif) son?.klaxon(actif);
   }, () => joueur.sauter());
   pilotage.brancherRegard($('jeu'), (dx, dy) => camera.regarder(dx, dy));
@@ -191,10 +195,12 @@ function lancer(): void {
   const actions = { moto: 'Descendre', arret: 'Rester', approche: 'Annuler', pied: 'Monter', montee: '', descente: '' };
   const agirBouton = $('agir');
   let finAnnonce = 0;
-  const annoncer = (texte: string) => {
-    $('annonce').textContent = texte;
-    finAnnonce = performance.now() + 2600;
+  const annoncer = (texte: string, detail = '') => {
+    $('annonce-titre').textContent = texte;
+    $('annonce-detail').textContent = detail;
+    finAnnonce = performance.now() + (detail ? 4200 : 2600);
   };
+  const courses = new Courses(personnages, carte, annoncer);
 
   rendu.setAnimationLoop((maintenant: number) => {
     const reel = Math.max(0, (maintenant - precedent) / 1000);
@@ -203,7 +209,9 @@ function lancer(): void {
     if (reel < 0.5) qualite.mesurer(reel);
     const etat = joueur.moto;
     pilotage.aPied = !joueur.enSelle;
-    const commandes = joueur.enSelle ? pilotage.lire() : IMMOBILE;
+    const commandes = joueur.enSelle && !courses.immobile ? pilotage.lire() : { ...IMMOBILE };
+    // À deux, la moto relance moins fort.
+    if (courses.occupee) commandes.gaz *= 0.85;
     const marche = pilotage.lirePied();
 
     // Circulation : une étape par image suffit, chaque véhicule prévoit sa trajectoire.
@@ -220,6 +228,7 @@ function lancer(): void {
 
     etat.mouille = ambiance.mouille;
     reserve += dt;
+    let chocImage = 0;
     const avantPied = { x: joueur.pieton.x, z: joueur.pieton.z };
     while (reserve >= PAS) {
       Object.assign(avant, etat);
@@ -231,6 +240,7 @@ function lancer(): void {
         choc = Math.max(choc, c.force);
         if (c.disque.de) trafic.heurter(c.disque.de, c.nx, c.nz);
       }
+      chocImage = Math.max(chocImage, choc);
       if (choc > 1.5) {
         camera.choc(choc);
         son?.choc(choc);
@@ -272,6 +282,7 @@ function lancer(): void {
     for (const v of trafic.vehicules) if (Math.hypot(v.x - sujet.x, v.z - sujet.z) < 60) dangers.push({ x: v.x, z: v.z, cap: v.cap, vitesse: v.vitesse, demi: GABARITS[v.sorte].largeur / 2 + 0.5 });
     renduTrafic.poser(trafic.vehicules, personnages.foule, camera.objet.position, ambiance.nuit);
     if (personnages.foule) avatar.poser(personnages.foule, joueur, pied.x, pied.z, dt, (force) => son?.pas(force, solEn(pied.x, pied.z).nom === 'terre'));
+    courses.avancer(dt, personnages.foule, joueur, image, modele.assise, chocImage, disques);
     personnages.avancer(dt, camera.objet, sujet, ambiance.heure, ambiance.pluie, dangers, joueur.enSelle);
     if (rue) rue.marchandDeGlaces = personnages.glacier;
     rue?.avancer(camera.objet, ambiance.heure, ambiance.pluie, dt);
@@ -305,9 +316,10 @@ function lancer(): void {
       document.body.classList.toggle('a-pied', !joueur.enSelle);
       // Descendre n'est proposé qu'à l'arrêt ; en roulant, la touche F freine d'abord.
       const possible = !!personnages.foule && (joueur.mode === 'moto' ? Math.abs(image.vitesse) < 1 : joueur.mode === 'pied' ? joueur.distanceMoto < PORTEE_MOTO : !joueur.enTransition);
-      agirBouton.hidden = !possible;
-      if (possible && agirBouton.dataset.texte !== actions[joueur.mode]) $('agir-texte').textContent = agirBouton.dataset.texte = actions[joueur.mode];
-      if (finAnnonce && maintenant > finAnnonce) { $('annonce').textContent = ''; finAnnonce = 0; }
+      const action = courses.occupee ? 'Déposer ici' : actions[joueur.mode];
+      agirBouton.hidden = !possible || courses.immobile;
+      if (possible && agirBouton.dataset.texte !== action) $('agir-texte').textContent = agirBouton.dataset.texte = action;
+      if (finAnnonce && maintenant > finAnnonce) { $('annonce-titre').textContent = $('annonce-detail').textContent = ''; finAnnonce = 0; }
       const kmh = Math.abs(image.vitesse * 3.6);
       vitesse.textContent = String(Math.round(kmh));
       arc.style.strokeDashoffset = String(100 - Math.min(100, (kmh / 80) * 100));
@@ -321,7 +333,7 @@ function lancer(): void {
     rendu.render(scene, camera.objet);
   });
 
-  if (import.meta.env.DEV) Object.assign(window, { lome: { joueur, trafic, renduTrafic, carte, rendu, scene, camera, qualite, ambiance, TEMPS, pilotage, personnages, monde } });
+  if (import.meta.env.DEV) Object.assign(window, { lome: { courses, joueur, trafic, renduTrafic, carte, rendu, scene, camera, qualite, ambiance, TEMPS, pilotage, personnages, monde } });
 }
 
 function interpoler(sortie: EtatMoto, a: EtatMoto, b: EtatMoto, t: number): void {

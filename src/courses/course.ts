@@ -81,7 +81,11 @@ export class Course {
     if (this.etape !== 'libre') return false;
     const possibles = LIEUX.map((l) => ({ l, d: Math.hypot(l.x - x, l.z - z) })).filter((q) => q.d > 130 && q.d < 650);
     for (let i = 0; i < 12 && possibles.length; i++) {
-      const [q] = possibles.splice(Math.floor(this.alea() * possibles.length), 1);
+      // On tire d'abord un nom : une longue avenue en plusieurs morceaux ne revient pas plus souvent.
+      const noms = [...new Set(possibles.map((p) => p.l.nom))], nom = noms[Math.floor(this.alea() * noms.length)];
+      const memes = possibles.filter((p) => p.l.nom === nom);
+      const q = memes[Math.floor(this.alea() * memes.length)];
+      possibles.splice(possibles.indexOf(q!), 1);
       const chemin = itineraire(x, z, q!.l.x, q!.l.z);
       if (!chemin) continue;
       this.metres = longueur(chemin);
@@ -110,8 +114,9 @@ export class Course {
       this.etape = 'montee';
       this.confort = 100;
       this.temps = 0;
-      const allure = { presse: 6.5, tranquille: 4.5, econome: 4.5 }[this.humeur];
-      this.prevu = Math.round(20 + this.metres / allure);
+      // Allure moyenne avec la circulation, mesurée autour de 5,4 m/s.
+      const allure = { presse: 6.5, tranquille: 5, econome: 5 }[this.humeur];
+      this.prevu = Math.round((this.humeur === 'presse' ? 12 : 20) + this.metres / allure);
       return true;
     }
     this.dire(REPLIQUES.cher);
@@ -143,7 +148,7 @@ export class Course {
     };
     if (choc > 1.5) perdre(Math.min(35, choc * 4), REPLIQUES.choc);
     const secousse = Math.max(Math.abs(e.vAvant), Math.abs(e.vArriere));
-    if (secousse > 0.34) perdre(14 * secousse * dt * 6, REPLIQUES.secousse);
+    if (secousse > 0.4) perdre((secousse - 0.4) * 45 * dt, REPLIQUES.secousse);
     if (e.acceleration < -5.5) perdre(9 * dt, REPLIQUES.secousse);
     const limite = this.humeur === 'presse' ? 17 : 13.5;
     if (e.vitesse > limite) perdre((e.vitesse - limite) * 1.6 * dt, REPLIQUES.vite);
