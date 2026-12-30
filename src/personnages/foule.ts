@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { TEMPS } from '../monde/materiaux';
 import { textureOmbre } from '../monde/textures';
-import { ECHELLE_POS, type Donnees, type NomClip, type NomModele } from './donnees';
+import { ECHELLE_POS, imagesDe, type Donnees, type NomClip, type NomModele } from './donnees';
 
 export interface Personne {
   modele: NomModele;
@@ -124,11 +124,20 @@ export class Foule {
   /** Change d'animation avec un court fondu. */
   jouer(p: Personne, clip: NomClip): void {
     if (p.clip === clip) return;
-    const c = this.donnees.clips[p.clip];
-    p.ancienne = c.debut + Math.floor(((p.t / c.duree) % 1) * c.images);
+    p.ancienne = imagesDe(this.donnees.clips[p.clip], p.t)[0];
     p.fondu = 0;
     p.clip = clip;
     p.t = 0;
+  }
+
+  /** Vrai quand un geste joué une seule fois est arrivé au bout. */
+  fini(p: Personne): boolean {
+    const c = this.donnees.clips[p.clip];
+    return c.unique && p.t >= c.duree;
+  }
+
+  duree(clip: NomClip): number {
+    return this.donnees.clips[clip].duree;
   }
 
   vitesse(clip: NomClip): number {
@@ -187,12 +196,10 @@ export class Foule {
       const i = mesh.count++;
       this.m.compose(this.p.set(p.x, p.y, p.z), this.q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, p.cap + Math.PI), this.e.setScalar(p.taille));
       mesh.setMatrixAt(i, this.m);
-      const c = this.donnees.clips[p.clip];
-      const f = ((p.t / c.duree) % 1) * c.images;
-      const a = Math.floor(f);
+      const [a, b, f] = imagesDe(this.donnees.clips[p.clip], p.t);
       const anim = mesh.geometry.attributes.aAnim as THREE.InstancedBufferAttribute;
-      if (p.fondu < 1 && p.ancienne >= 0) anim.setXYZW(i, p.ancienne, c.debut + a, p.fondu * p.fondu * (3 - 2 * p.fondu), p.tenue);
-      else anim.setXYZW(i, c.debut + a, c.debut + ((a + 1) % c.images), f - a, p.tenue);
+      if (p.fondu < 1 && p.ancienne >= 0) anim.setXYZW(i, p.ancienne, a, p.fondu * p.fondu * (3 - 2 * p.fondu), p.tenue);
+      else anim.setXYZW(i, a, b, f, p.tenue);
       if (ombres < this.ombres.instanceMatrix.count && d < 40) {
         this.m.makeTranslation(p.x, p.y + 0.015, p.z);
         this.ombres.setMatrixAt(ombres++, this.m);

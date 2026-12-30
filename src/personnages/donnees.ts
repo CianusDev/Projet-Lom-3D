@@ -7,7 +7,15 @@ const ADRESSES = import.meta.glob<string>('./donnees/tenue-*.webp', { eager: tru
 
 export type NomModele = keyof typeof sommaire.modeles;
 export type NomClip = keyof typeof sommaire.clips;
-export interface Clip { debut: number; images: number; duree: number; vitesse: number }
+/** `unique` : le geste se joue une seule fois, puis reste sur sa dernière image. */
+export interface Clip { debut: number; images: number; duree: number; vitesse: number; unique: boolean }
+
+/** Les deux images qui encadrent l'instant `t` d'un clip, et la part de la deuxième. */
+export function imagesDe(c: Clip, t: number): [number, number, number] {
+  const f = c.unique ? Math.min(1, Math.max(0, t / c.duree)) * (c.images - 1) : ((((t / c.duree) % 1) + 1) % 1) * c.images;
+  const a = Math.min(c.images - 1, Math.floor(f));
+  return [c.debut + a, c.debut + (c.unique ? Math.min(c.images - 1, a + 1) : (a + 1) % c.images), f - a];
+}
 
 export const OS: readonly string[] = sommaire.os;
 export const PARENTS: readonly number[] = sommaire.parents;
@@ -50,7 +58,7 @@ export async function chargerDonnees(): Promise<Donnees> {
   const m = new THREE.Matrix4();
   let ligne = 0;
   for (const [nom, c] of Object.entries(sommaire.clips)) {
-    clips[nom as NomClip] = { debut: ligne, images: c.images, duree: c.duree, vitesse: c.vitesse };
+    clips[nom as NomClip] = { debut: ligne, images: c.images, duree: c.duree, vitesse: c.vitesse, unique: c.unique };
     const v = new Int16Array(bin, c.debut, c.images * NB_OS * 7);
     for (let i = 0; i < c.images * NB_OS; i++) {
       const k = i * 7;
