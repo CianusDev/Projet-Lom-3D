@@ -9,6 +9,7 @@ import { textureOmbre } from './monde/textures';
 import { hauteurEn, rueEn } from './monde/plan';
 import { ModeleMoto } from './moto/modele';
 import { avancer, MOTO, nouvelEtat, type EtatMoto } from './moto/physique';
+import { Personnages } from './personnages';
 import { Poussiere } from './moto/poussiere';
 import { SonMoto } from './son';
 import { SonsRue } from './sonsRue';
@@ -27,6 +28,7 @@ function lancer(): void {
   const monde = creerMonde(scene);
   const ambiance = new Ambiance(scene, rendu);
   const modele = new ModeleMoto();
+  const personnages = new Personnages(scene);
   const poussiere = new Poussiere();
   const camera = new CameraMoto();
   scene.add(modele.racine, poussiere.points);
@@ -48,6 +50,7 @@ function lancer(): void {
   };
   const qualite = new Qualite(rendu, ambiance.soleil, (n, lampes) => {
     ambiance.reglerLampes(lampes);
+    personnages.regler(n);
     boutonsQualite.forEach((b) => (b.checked = b.value === n));
     ombre.material.opacity = n === 'bas' ? 1 : 0.6;
     redimensionner();
@@ -57,6 +60,8 @@ function lancer(): void {
     qualite.choisir(b.value as Niveau);
     b.blur();
   }));
+
+  personnages.charger(modele).catch((erreur: unknown) => console.warn('Jeu lancé sans personnages', erreur));
 
   let etat = nouvelEtat();
   let avant = { ...etat };
@@ -176,6 +181,8 @@ function lancer(): void {
 
     if (pilotage.actif) camera.avancer(image, dt);
     else presenter(camera.objet, image, maintenant / 1000);
+    personnages.avancer(dt, camera.objet, image, ambiance.heure, ambiance.pluie);
+    if (rue) rue.marchandDeGlaces = personnages.glacier;
     rue?.avancer(camera.objet, ambiance.heure, ambiance.pluie, dt);
     const portee = pilotage.actif ? 16 : 6;
     ambiance.avancer(dt, camera.objet, image.x, image.z, { x: image.x - Math.sin(image.cap) * portee, z: image.z - Math.cos(image.cap) * portee });
@@ -201,7 +208,7 @@ function lancer(): void {
     rendu.render(scene, camera.objet);
   });
 
-  if (import.meta.env.DEV) Object.assign(window, { lome: { etat: () => etat, rendu, scene, camera, qualite, ambiance, TEMPS, pilotage } });
+  if (import.meta.env.DEV) Object.assign(window, { lome: { etat: () => etat, rendu, scene, camera, qualite, ambiance, TEMPS, pilotage, personnages } });
 }
 
 function interpoler(sortie: EtatMoto, a: EtatMoto, b: EtatMoto, t: number): void {

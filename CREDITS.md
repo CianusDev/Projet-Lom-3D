@@ -27,4 +27,16 @@ Modifications : extraits découpés, passés en mono, mis à niveau et mélangé
 |---|---|---|---|
 | `src/assets/quartier.json` | Rues et contours de bâtiments, positions en partie corrigées | © contributeurs [OpenStreetMap](https://www.openstreetmap.org/copyright), [Overture Maps Foundation](https://overturemaps.org), Google Open Buildings (CC BY 4.0), Microsoft (ODbL) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 
-Ce fichier dérivé reste sous ODbL : toute version modifiée doit être partagée sous la même licence. Aucune photo n'est importée. Les modèles, les textures, le bruit du moteur, le klaxon et la pluie sont produits par le code du projet, et les noms des enseignes sont inventés.
+Ce fichier dérivé reste sous ODbL : toute version modifiée doit être partagée sous la même licence. Aucune photo n'est importée. Le décor, la moto, leurs textures, le bruit du moteur, le klaxon et la pluie sont produits par le code du projet, et les noms des enseignes sont inventés.
+
+## Personnages
+
+Maillages, visages et mouvements : [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft, licence [MIT](src/personnages/donnees/LICENCE.md).
+
+| Élément | Avatars ou animations d'origine |
+|---|---|
+| Hommes | Male_Adult_11, 12 et 15, Construction_Male_03 |
+| Femmes | Female_Party_02, Female_Adult_11, Business_Female_01 |
+| Mouvements | marche, attente, discussion, téléphone, assise, signe, dans `Assets/Animations` |
+
+Modifications : modèles allégés et recomposés, habits et teints repeints, motifs de pagne dessinés par le code, ajout de pagnes, foulards, bassine, casque, casquettes et chariot. Les gestes de vente, de portage, de conduite et d'appel d'un zém sont ajoutés par le code.

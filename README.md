@@ -43,6 +43,12 @@ npm run dev
 | `src/monde/plan.ts` | Rues, murs, sols, trous et obstacles ; aucune dépendance à three.js |
 | `src/monde/monuments.ts` | Grand Marché et cathédrale |
 | `src/monde/troncons.ts` | Découpe le décor en carrés et masque ce qui est loin |
+| `src/personnages/peuplement.ts` | Qui se trouve où : étals, clients, groupes, trajets à pied ; aucune dépendance à three.js |
+| `src/personnages/index.ts` | Vie des personnages : horaires, marche, écart devant la moto |
+| `src/personnages/foule.ts` | Dessine toute la foule en quelques appels, animée par la carte graphique |
+| `src/personnages/conducteur.ts` | Conducteur dont les mains et les pieds suivent la moto |
+| `galerie.html` | Voir chaque personnage de près : `npm run dev`, puis `/galerie.html` |
+| `outils/personnages/` | Fabrique les personnages ; voir son README |
 | `src/moto/physique.ts` | Physique de la moto ; tous les réglages de conduite sont en haut du fichier |
 | `src/moto/moteur.ts` | Régime et boîte de vitesses |
 | `src/son.ts` | Bruit du moteur, klaxon, roulement, chocs |

@@ -75,6 +75,8 @@ export class SonsRue {
   private sens = 1;
   private prochaine = 4;
   private readonly devant = new Vector3();
+  /** Position du vendeur visible ; sans lui, le son suit un trajet à part. */
+  marchandDeGlaces: { x: number; z: number } | null = null;
 
   constructor(private readonly ctx: BaseAudioContext, private readonly sortie: AudioNode) {
     this.vendeur = this.point(181, -73, 6);
@@ -151,7 +153,10 @@ export class SonsRue {
     this.trajet += this.sens * 1.1 * dt;
     if (this.trajet < 2 || this.trajet > 100) this.sens = this.trajet < 2 ? 1 : -1;
     const ici = surRue(TRAJET_VENDEUR, this.trajet);
-    if (ici) {
+    if (this.marchandDeGlaces) {
+      this.vendeur.positionX.setTargetAtTime(this.marchandDeGlaces.x, t, 0.05);
+      this.vendeur.positionZ.setTargetAtTime(this.marchandDeGlaces.z, t, 0.05);
+    } else if (ici) {
       const e = TRAJET_VENDEUR.demi + 0.6;
       this.vendeur.positionX.setTargetAtTime(ici.x - ici.dz * e, t, 0.05);
       this.vendeur.positionZ.setTargetAtTime(ici.z + ici.dx * e, t, 0.05);

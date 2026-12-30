@@ -14,6 +14,7 @@ const SCENES: { nom: string; gens: [NomModele, NomClip, number][]; moto?: boolea
   { nom: 'Mères', gens: [['mere', 'f.marche', 0], ['mere', 'f.attente', 1]] },
   { nom: 'Clients', gens: [['homme', 'h.appelle', 0], ['jeune', 'f.appelle', 0], ['casquette', 'h.telephone', 1]] },
   { nom: 'Passants', gens: [['homme', 'h.marche', 1], ['homme', 'h.flane', 3], ['jeune', 'f.marche', 1], ['casquette', 'h.marche', 2], ['homme', 'h.parle', 4]] },
+  { nom: 'Vendeur de glaces', gens: [['glacier', 'h.pousse', 0]] },
   { nom: 'Boubous', gens: [['boubou', 'h.attente', 0], ['boubou', 'h.marche', 1], ['boubou', 'h.assis', 0]] },
 ];
 
@@ -64,7 +65,8 @@ async function lancer(): Promise<void> {
     const large = Math.max(1.9, s.gens.length * 1.05 + 0.4);
     const d = Math.max(4.4, large / (2 * Math.tan((16 * Math.PI) / 180) * camera.aspect));
     orbite.target.set(0, s.moto ? 0.95 : 1.02, 0);
-    camera.position.set(s.moto ? -d * 0.66 : -d * 0.12, 1.45, s.moto ? -d * 0.75 : -d);
+    const biais = s.moto || s.gens[0]?.[0] === 'glacier';
+    camera.position.set(biais ? -d * 0.72 : -d * 0.12, 1.5, biais ? -d * 0.8 : -d);
     nav.querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
   };
   SCENES.forEach((s, i) => {

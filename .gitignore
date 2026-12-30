@@ -4,3 +4,4 @@ dist-page-unique
 *.log
 .DS_Store
 donnees_lome/
+dist-galerie

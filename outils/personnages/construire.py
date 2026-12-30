@@ -24,13 +24,14 @@ _s.restype = _t
 
 EX, DEPOT, SORTIE = map(Path, sys.argv[1:4])
 
-# --- Squelette réduit : 28 os au lieu de 80. Le visage suit la tête, les quatre doigts bougent ensemble.
+# --- Squelette réduit : 28 os au lieu de 80, plus une racine immobile pour ce qui est poussé. Le visage suit la tête, les quatre doigts bougent ensemble.
 OS = ['Pelvis', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head']
 for c in 'LR':
     OS += [f'{c} {n}' for n in ('Clavicle', 'UpperArm', 'Forearm', 'Hand', 'Finger0', 'Finger2', 'Finger21')]
 for c in 'LR':
     OS += [f'{c} {n}' for n in ('Thigh', 'Calf', 'Foot', 'Toe0')]
-PARENT = {'Pelvis': None, 'Spine': 'Pelvis', 'Spine1': 'Spine', 'Spine2': 'Spine1', 'Neck': 'Spine2', 'Head': 'Neck'}
+OS += ['Racine']
+PARENT = {'Racine': None, 'Pelvis': None, 'Spine': 'Pelvis', 'Spine1': 'Spine', 'Spine2': 'Spine1', 'Neck': 'Spine2', 'Head': 'Neck'}
 for c in 'LR':
     PARENT |= {f'{c} Clavicle': 'Neck', f'{c} UpperArm': f'{c} Clavicle', f'{c} Forearm': f'{c} UpperArm', f'{c} Hand': f'{c} Forearm',
                f'{c} Finger0': f'{c} Hand', f'{c} Finger2': f'{c} Hand', f'{c} Finger21': f'{c} Finger2',
@@ -326,6 +327,36 @@ def casque(m, couleur=(0.72, 0.09, 0.07)):
             surface(m, P + [s * k, -k, 0], np.broadcast_to(BLANC_UV, (4, 2, 2)), poids_os(1, ('Head', 1))[0], (0.06, 0.06, 0.06), boucle=False, centre=(0, 1.64, 0.02) if k else (s * 0.3, 1.5, 0.02))
 
 
+def pave(m, x, y, z, l, h, p, couleur, os_='Racine'):
+    c, w = np.array([x, y, z]), poids_os(1, (os_, 1))[0]
+    for a in range(3):
+        for s in (-1, 1):
+            u, v = np.eye(3)[(a + 1) % 3], np.eye(3)[(a + 2) % 3]
+            d = np.array([l, h, p]) / 2
+            P = np.array([[c + (s * np.eye(3)[a] + i * u + j * v) * d for j in (-1, 1)] for i in (-1, 1)])
+            surface(m, P, np.broadcast_to(BLANC_UV, (2, 2, 2)), w, couleur, centre=c, boucle=False)
+
+
+def chariot(m):
+    """Glacière à roulettes poussée par le vendeur. Sans marque."""
+    blanc, bleu, noir = (0.9, 0.92, 0.93), (0.05, 0.25, 0.6), (0.04, 0.04, 0.045)
+    pave(m, 0, 0.62, 0.92, 0.56, 0.46, 0.72, blanc)
+    pave(m, 0, 0.62, 0.92, 0.575, 0.12, 0.735, bleu)
+    pave(m, 0, 0.87, 0.92, 0.59, 0.05, 0.75, bleu)
+    pave(m, 0, 0.905, 0.80, 0.24, 0.025, 0.24, blanc)
+    for s in (-1, 1):
+        pave(m, s * 0.25, 0.905, 0.50, 0.025, 0.025, 0.24, noir)
+        pave(m, s * 0.25, 0.27, 0.64, 0.03, 0.26, 0.03, noir)
+        t = np.linspace(0, 2 * np.pi, 17)
+        for r0, r1, y0, coul in ((0.17, 0.13, 0.02, noir), (0.13, 0.0, 0.012, (0.5, 0.52, 0.55))):
+            for q in (-1, 1):
+                P = np.array([[(s * 0.32 + q * y0, 0.17 + r_ * np.cos(a), 1.02 + r_ * np.sin(a)) for a in t] for r_ in (r0, max(r1, 1e-3))])
+                surface(m, P, np.broadcast_to(BLANC_UV, (2, 17, 2)), poids_os(1, ('Racine', 1))[0], coul, centre=(s * 0.32, 0.17, 1.02))
+        P = np.array([[(s * 0.32 + q * 0.02, 0.17 + 0.17 * np.cos(a), 1.02 + 0.17 * np.sin(a)) for a in t] for q in (-1, 1)])
+        surface(m, P, np.broadcast_to(BLANC_UV, (2, 17, 2)), poids_os(1, ('Racine', 1))[0], noir)
+    pave(m, 0, 0.905, 0.385, 0.54, 0.028, 0.028, noir)
+
+
 def casquette(m, couleur):
     c = np.array([0, 1.70, 0.012])
     t = np.linspace(0, 1.5, 7)
@@ -406,10 +437,17 @@ def femme(tete, longueur, k=0.0, noeud=None, extra=None):
     return m
 
 
+def vendeur():
+    m = homme('Male_Adult_11', 'Construction_Male_03', ('casquette', (0.05, 0.25, 0.6)))
+    chariot(m)
+    return m
+
+
 MODELES = {
     'conducteur': lambda: homme('Male_Adult_11', 'Male_Adult_12', ('casque',)),
     'homme': lambda: homme('Male_Adult_11', 'Male_Adult_12'),
     'casquette': lambda: homme('Male_Adult_11', 'Construction_Male_03', ('casquette', (0.12, 0.2, 0.42))),
+    'glacier': lambda: vendeur(),
     'boubou': lambda: homme('Male_Adult_15', 'Male_Adult_15'),
     'marchande': lambda: femme('Business_Female_01', 0.16, 0.34, 'haut'),
     'porteuse': lambda: femme('Business_Female_01', 0.22, 0.14, 'nuque', 'bassine'),
@@ -417,7 +455,7 @@ MODELES = {
     'jeune': lambda: femme('Female_Party_02', 0.42, 0.04),
 }
 # Triangles visés : de près, puis de loin.
-BUDGET = {'conducteur': (5200, 1400)}
+BUDGET = {'glacier': (3300, 950), 'conducteur': (5200, 1400)}
 
 
 def finir(m, budget):
@@ -476,14 +514,17 @@ class Squelette:
     def __init__(self, avatar):
         d = np.load(EX / f'{avatar}.npz')
         noms = [str(x).replace('Bip01 ', '') for x in d['os']]
-        ix = [noms.index(n) for n in OS]
-        self.R, self.O = d['rot'][ix], d['orig'][ix]
+        ix = [noms.index(n) for n in OS[:-1]]
+        self.R = np.concatenate([d['rot'][ix], np.eye(3)[None]])
+        self.O = np.concatenate([d['orig'][ix], np.zeros((1, 3))])
 
     def clip(self, nom, debut=0, duree=None, fondu=12, marche=False):
         d = np.load(EX / f'{nom}.npz')
         noms = [str(x).replace('Bip01 ', '') for x in d['os']]
-        ix = [noms.index(n) for n in OS]
-        rot, pelvis = d['rot'][:, ix].astype(float), d['pos'][:, 0].astype(float).copy()
+        ix = [noms.index(n) for n in OS[:-1]]
+        rot = d['rot'][:, ix].astype(float)
+        rot = np.concatenate([rot, np.broadcast_to(np.eye(3), (len(rot), 1, 3, 3))], 1)
+        pelvis = d['pos'][:, 0].astype(float).copy()
         dep = d['deplacement']
         duree_s = (len(rot) - 1) / 30
         vitesse = 0.0
@@ -521,7 +562,7 @@ class Squelette:
         P = np.zeros((len(S), len(OS), 3))
         for b, n in enumerate(OS):
             pa = PARENT[n]
-            P[:, b] = c['pelvis'] if pa is None else P[:, I[pa]] + np.einsum('nij,j->ni', S[:, I[pa]], self.O[b] - self.O[I[pa]])
+            P[:, b] = 0 if n == 'Racine' else c['pelvis'] if pa is None else P[:, I[pa]] + np.einsum('nij,j->ni', S[:, I[pa]], self.O[b] - self.O[I[pa]])
         return P
 
     def main(self, c, cote, cible, coude, doigts, paume):
@@ -596,6 +637,11 @@ def animations():
     F.main(v, 'L', lambda k, P: (0.17 + 0.05 * np.sin(2 * np.pi * k / n), 0.97 + 0.02 * np.cos(4 * np.pi * k / n), 0.36 + 0.05 * np.cos(2 * np.pi * k / n)), (0.6, -0.5, -0.6), (-0.35, -0.35, 1), (-0.2, -1, -0.2))
     F.main(v, 'R', lambda k, P: (-0.16 + 0.1 * np.sin(2 * np.pi * k / n + 1), 1.0 + 0.045 * np.sin(4 * np.pi * k / n), 0.40 + 0.07 * np.cos(2 * np.pi * k / n)), (-0.6, -0.5, -0.6), (0.35, -0.35, 1), (0.2, -1, -0.2))
     c['f.vend'] = v
+    # Pousser le chariot de glaces.
+    p = H.clip('m_walk_stroll_01', marche=True)
+    for cote, s in (('L', 1), ('R', -1)):
+        H.main(p, cote, lambda k, P, s=s: (s * 0.17, 0.955, 0.33), (s * 0.7, -0.6, -0.5), (-s * 0.1, -0.35, 1), (0, -1, -0.35))
+    c['h.pousse'] = p
     # Appeler un zém : bras tendu vers la chaussée, la main bat vers le bas.
     for g, sq, src in (('h', H, 'm_idle_neutral_01'), ('f', F, 'f_idle_neutral_01')):
         a = sq.clip(src, 60, 60)
@@ -753,7 +799,7 @@ TENUES = [
     # hommes : modèles conducteur, homme, casquette
     dict(m=['conducteur'], tete='m007', peau='cacao', haut=('uni', ['#c9ccd0']), bas=('uni', ['#39425a']), gilet='#e8a21a', pieds='sandales'),
     dict(m=['homme', 'casquette'], tete='m007', peau='ebene', haut=('medaillons', ['#154a86', B, '#e39a1d', '#b3261e']), bas=('uni', ['#2e3036']), pieds='sandales'),
-    dict(m=['homme', 'casquette'], tete='m102', peau='cacao', haut=('carreaux', ['#d8dfe6', '#4c79ab', '#b03a2e']), bas=('uni', ['#5d6d83'])),
+    dict(m=['homme', 'casquette', 'glacier'], tete='m102', peau='cacao', haut=('carreaux', ['#d8dfe6', '#4c79ab', '#b03a2e']), bas=('uni', ['#5d6d83'])),
     dict(m=['homme', 'casquette'], tete='m102', peau='fonce', haut=('uni', ['#1f7a4d']), bas=('uni', ['#8b7650']), pieds='sandales'),
     dict(m=['homme'], tete='m007', peau='noisette', haut=('feuilles', ['#7a2130', '#e6a92c', '#f0e2bd', '#2a5d4a']), bas=('uni', ['#1f2a44'])),
     dict(m=['homme'], tete='m102', peau='cacao', haut=('uni', ['#e9e6dc']), bas=('uni', ['#33363c'])),
@@ -821,7 +867,7 @@ def main():
         n = len(g['pos'])
         assert n < 65536
         som['modeles'][nom] = {
-            'sexe': 'h' if nom in ('conducteur', 'homme', 'casquette', 'boubou') else 'f', 'sommets': n,
+            'sexe': 'h' if nom in ('conducteur', 'homme', 'casquette', 'glacier', 'boubou') else 'f', 'sommets': n,
             # Positions en 1/16000 de mètre, entre -2 et 2 m.
             'pos': ecrire(np.concatenate([np.round(g['pos'] * 16000), np.zeros((n, 1))], 1).astype('<i2')),
             'nor': ecrire(np.concatenate([np.round(g['nor'] * 127), np.zeros((n, 1))], 1).astype('i1')),
