@@ -75,7 +75,7 @@ async function lancer(): Promise<void> {
     const biais = s.moto || s.gens[0]?.[0] === 'glacier';
     camera.position.set(biais ? -d * 0.72 : -d * 0.12, 1.5, biais ? -d * 0.8 : -d);
     actuelle = i;
-    nav.querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
+    nav.querySelectorAll('button:not(.autres)').forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
   };
   SCENES.forEach((s, i) => {
     const b = document.createElement('button');
@@ -87,7 +87,7 @@ async function lancer(): Promise<void> {
   autres.textContent = 'Autres personnes ↻';
   autres.className = 'autres';
   autres.addEventListener('click', () => montrer(actuelle || 1));
-  nav.append(autres);
+  nav.prepend(autres);
   const redimensionner = () => {
     rendu.setSize(innerWidth, innerHeight, false);
     camera.aspect = innerWidth / innerHeight;
