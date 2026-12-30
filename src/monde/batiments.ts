@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { choisir, deplacer, hasard } from '../outils';
-import { facade, nouveauxLots, panneau, placer, POUSSIERE, poseFacade, type Lots } from './facades';
+import { facade, flanc, nouveauxLots, panneau, placer, POUSSIERE, poseFacade, type Lots } from './facades';
 import { materiauDecor, materiauGrille } from './materiaux';
 import { cathedrale, grandMarche } from './monuments';
 import { BATIMENTS, dansPolygone, distanceMurs, distancePlage, distancesSols, margeFacades, ZONE, type Point } from './plan';
@@ -112,12 +112,7 @@ function batiment(lots: Lots, c: Point[], s: Style, graine: number): void {
       if (s.famille === 'chantier') m.motif = 100;
       m.boite(0, s.h / 2, -0.05, l, s.h, 0.1, s.mur, s.sombre);
       m.motif = 0;
-      if (l > 3.5) for (let e = 0; e <= s.etages; e++) for (let k = 0; k < Math.floor(l / 3.5); k++) {
-        if (r() < 0.45) continue;
-        m.eclat = r() < 0.3 ? 11 : 0;
-        m.boite((k + 0.5) * 3.5 - (Math.floor(l / 3.5) * 3.5) / 2, 1.9 + (e ? s.rdc - s.niveau + e * s.niveau : 0), 0, 0.9, 1.1, 0.06, 0x342f29);
-        m.eclat = 0;
-      }
+      if (s.famille !== 'chantier') flanc(lots, l, s, r);
     }
     if (garde) {
       m.faces = 6;

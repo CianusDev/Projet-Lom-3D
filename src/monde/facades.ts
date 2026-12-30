@@ -67,6 +67,101 @@ export function facade(lots: Lots, l: number, s: Style, r: () => number, place: 
   else if (s.famille === 'maison') maison(lots, l, s, r);
   else if (s.famille === 'chantier') chantier(lots, l, s, r);
   else boutiques(lots, l, s, r, place);
+  if (s.famille !== 'chantier') habiller(lots, l, s, r, place);
+}
+
+// --- Petites choses vues de près -------------------------------------------------------------------
+
+const TUYAUX = [0x8d8f8e, 0xc9c4b8, 0x6d6f70, 0x9a6a50];
+
+/** Descente d'eau, avec ses colliers et sa coulure au pied. */
+function descente(lots: Lots, x: number, h: number, z: number, c: number): void {
+  const v = lots.reliefs;
+  v.ajouter(new THREE.CylinderGeometry(0.05, 0.05, h - 0.25, 6), deplacer(x, h / 2 + 0.12, z + 0.07), c);
+  v.boite(x, 0.2, z + 0.13, 0.1, 0.1, 0.16, c);
+  for (let y = 1; y < h - 0.4; y += 1.7) lots.details.boite(x, y, z + 0.06, 0.15, 0.04, 0.1, 0x5b5d5e);
+}
+
+/** Compteurs électriques, câbles, affiches, pots de fleurs, caisses : ce qui rend un mur habité. */
+function habiller(lots: Lots, l: number, s: Style, r: () => number, place: number): void {
+  const d = lots.details, v = lots.reliefs;
+  const z = s.famille === 'galerie' ? 0.3 : 0.05;
+  if (r() < 0.55) descente(lots, (r() < 0.5 ? -1 : 1) * (l / 2 - 0.14), s.h, z, choisir(r, TUYAUX));
+  if (r() < 0.6) {
+    // Coffret de compteur, et son câble qui monte vers le toit.
+    const x = (r() < 0.5 ? -1 : 1) * (l / 2 - 0.42), n = 1 + Math.floor(r() * 3);
+    for (let k = 0; k < n; k++) {
+      d.boite(x + k * 0.02, 1.75 + k * 0.42, z + 0.1, 0.26, 0.36, 0.14, 0xbfc3c1, 0x8f8a80);
+      d.motif = 200;
+      d.boite(x + k * 0.02, 1.8 + k * 0.42, z + 0.175, 0.15, 0.12, 0.01, 0x3d5560);
+      d.motif = 0;
+    }
+    v.boite(x + 0.06, (s.h + 1.9 + n * 0.42) / 2, z + 0.03, 0.025, Math.max(0.1, s.h - 1.9 - n * 0.42), 0.025, 0x25282a);
+    if (l > 3) d.boite(x * 0.4, s.rdc - 0.28, z + 0.04, Math.abs(x) * 1.2, 0.02, 0.02, 0x25282a);
+  }
+  if (r() < 0.4) {
+    // Affiches collées côte à côte.
+    const i = Math.floor(r() * NB_PANNEAUX), x = (r() < 0.5 ? -1 : 1) * (l / 2 - 0.24);
+    if (s.famille !== 'galerie') for (let k = 0; k < 1 + r() * 2; k++) panneau(lots, k % 2 ? i + 3 : i, x, 1.25 + k * 0.44, z + 0.01, 0.38);
+  }
+  if (place > 0.75) {
+    const t = r(), x = (r() - 0.5) * (l - 1), z1 = z + 0.42;
+    if (t < 0.22) for (let k = 0; k < 1 + r() * 3; k++) {
+      // Plantes en pot, dans des bidons ou des pots de terre.
+      const px = x + k * 0.42, h = 0.24 + r() * 0.12;
+      d.ajouter(new THREE.CylinderGeometry(0.15, 0.11, h, 8), deplacer(px, h / 2, z1), choisir(r, [0xa0583a, 0xa0583a, 0x2f6fb5, 0xe0a81f, 0xe6e2d6]));
+      for (let q = 0; q < 6; q++) d.ajouter(new THREE.ConeGeometry(0.05, 0.42 + r() * 0.3, 4).translate(0, 0.22, 0).rotateX(0.55).rotateY(q * 1.05 + k), deplacer(px, h, z1), choisir(r, [0x4f7f35, 0x3f6d2e, 0x6b8f3a]));
+    } else if (t < 0.42) {
+      // Casiers de bouteilles et cartons empilés.
+      const c = choisir(r, [0xb3261e, 0xe0a81f, 0x2f6fb5, 0xb08a5a, 0xb08a5a]);
+      for (let k = 0; k < 2 + r() * 4; k++) d.boite(x + (k % 2) * 0.47, 0.15 + Math.floor(k / 2) * 0.29, z1, 0.44, 0.27, 0.32, c, new THREE.Color(c).multiplyScalar(0.7));
+    } else if (t < 0.52) {
+      // Bonbonnes de gaz.
+      for (let k = 0; k < 3; k++) {
+        d.ajouter(new THREE.CylinderGeometry(0.15, 0.15, 0.42, 10), deplacer(x + k * 0.34, 0.24, z1), choisir(r, [0x2f6fb5, 0xc9472f, 0x2f6fb5]));
+        d.ajouter(new THREE.SphereGeometry(0.15, 10, 4, 0, 6.3, 0, 1.57).scale(1, 0.6, 1), deplacer(x + k * 0.34, 0.45, z1), 0xb9bfc4);
+      }
+    } else if (t < 0.62) {
+      // Balai et seau appuyés au mur.
+      d.boite(x, 0.72, z + 0.2, 0.03, 1.4, 0.03, 0x9a7448, 0x9a7448, 0.16);
+      d.boite(x, 0.09, z + 0.32, 0.26, 0.18, 0.08, 0xb79a5c);
+      d.ajouter(new THREE.CylinderGeometry(0.15, 0.12, 0.26, 10), deplacer(x + 0.38, 0.13, z1), choisir(r, [0x2f77b5, 0xb3261e, 0x25282c]));
+    }
+  }
+}
+
+/** Mur qui ne donne pas sur une rue : fenêtres simples, climatiseurs, descentes. */
+export function flanc(lots: Lots, l: number, s: Style, r: () => number): void {
+  const m = lots.murs, v = lots.reliefs;
+  const n = Math.floor(l / 3.5);
+  const volets = r() < 0.5, trace = r();
+  v.faces = 5;
+  for (let e = 0; e <= s.etages; e++) {
+    const y = 1.9 + (e ? s.rdc - s.niveau + e * s.niveau : 0);
+    if (e && l > 2) v.boite(0, y - 1.95, 0.02, l, 0.14, 0.06, s.clair);
+    for (let k = 0; k < n; k++) {
+      if (r() < 0.4) continue;
+      const x = (k + 0.5) * 3.5 - (n * 3.5) / 2;
+      m.faces = 1;
+      m.eclat = r() < 0.3 ? 11 : 0;
+      m.motif = 200;
+      m.boite(x, y, 0, 0.9, 1.1, 0.03, VITRE);
+      m.eclat = m.motif = 0;
+      m.faces = 5;
+      // Appui, linteau et montants.
+      v.boite(x, y - 0.6, 0.06, 1.16, 0.09, 0.16, s.clair, s.sombre);
+      v.boite(x, y + 0.6, 0.04, 1.1, 0.1, 0.1, s.clair);
+      for (const c of [-0.5, 0.5]) v.boite(x + c, y, 0.03, 0.09, 1.12, 0.07, s.clair);
+      const t = r();
+      if (volets && t < 0.7) {
+        v.motif = 11;
+        for (const c of [-1, 1]) v.boite(x + c * (t < 0.35 ? 0.77 : 0.23), y, 0.06, 0.44, 1.08, 0.04, s.volet);
+        v.motif = 0;
+      } else if (t < 0.85) for (const c of [-0.22, 0, 0.22]) v.boite(x + c, y, 0.05, 0.025, 1.1, 0.025, 0xd8d2c4);
+      if (r() < 0.16) clim(lots, x + 1.05, y - 0.2);
+    }
+  }
+  if (l > 3 && trace < 0.5) descente(lots, (trace < 0.25 ? -1 : 1) * (l / 2 - 0.2), s.h, 0, choisir(r, TUYAUX));
 }
 
 // --- Rez-de-chaussée commerçant et étages d'habitation --------------------------------------------
@@ -176,6 +271,18 @@ export function boutique(lots: Lots, x: number, lo: number, linteau: number, fon
     d.boite(x, 1.6, -fond + 0.1, lo * 0.7, 0.9, 0.03, 0xa9c2cc);
     for (const k of [-0.25, 0.25]) d.boite(x + lo * k, 0.45, -fond + 0.7, 0.45, 0.9, 0.45, choisir(r, [0xb3261e, 0x25282c, 0x1c5fb0]));
   }
+  // Articles pendus au linteau, juste à l'entrée.
+  if (r() < 0.4) {
+    const palette = r() < 0.5 ? MARCHANDISES : [choisir(r, MARCHANDISES), 0xefe6d5];
+    for (let k = 0; k < lo / 0.24 - 1; k++) {
+      if (r() < 0.25) continue;
+      const hh = 0.22 + r() * 0.35, px = x - lo / 2 + 0.2 + k * 0.24;
+      d.boite(px, linteau - 0.05, -0.1, 0.01, 0.12, 0.01, 0x3a3f42);
+      d.boite(px, linteau - 0.1 - hh / 2, -0.1, 0.17, hh, 0.05, choisir(r, palette));
+    }
+  }
+  // Rouleau du rideau de fer.
+  lots.reliefs.boite(x, linteau - 0.12, -0.25, lo, 0.24, 0.24, 0x8c9396, 0x6a6f70);
   if (r() < 0.45) d.boite(x + (r() - 0.5) * lo * 0.3, 0.5, -0.35, lo * (0.4 + r() * 0.35), 0.95, 0.4, choisir(r, [0x7a5232, 0x3f6d8a, 0xb0a490, 0xc9d2d4]), 0x5a4028);
   m.eclat = 14;
   m.boite(x, linteau - 0.08, -0.6, 0.9, 0.04, 0.07, 0xfff4dc);
@@ -189,8 +296,9 @@ function fenetre(lots: Lots, x: number, cy: number, z: number, lf: number, hf: n
   v.boite(x, cy, z + 0.01, lf + 0.2, hf + 0.2, 0.08, s.clair);
   m.faces = 1;
   m.eclat = r() < 0.4 ? 9 + r() * 5 : 0;
+  m.motif = 200;
   m.boite(x, cy, z + 0.05, lf, hf, 0.03, VITRE);
-  m.eclat = 0;
+  m.eclat = m.motif = 0;
   m.faces = v.faces = 5;
   const t = r();
   if (t < 0.45) {
@@ -306,7 +414,9 @@ function galerie(lots: Lots, l: number, s: Style, r: () => number): void {
 function bureau(lots: Lots, l: number, s: Style, r: () => number): void {
   const m = lots.murs, v = lots.reliefs;
   const n = Math.max(1, Math.round(l / 3.2)), lb = l / n;
+  m.motif = 200;
   m.boite(0, s.rdc / 2, -1.2, l, s.rdc, 0.1, VERRE, 0x2c3a40);
+  m.motif = 0;
   m.boite(0, s.rdc + 0.1, -0.5, l, 0.5, 1.5, s.clair);
   for (let k = 0; k <= n; k++) m.boite(-l / 2 + k * lb + (k ? (k === n ? -0.25 : 0) : 0.25), s.h / 2, -0.05, 0.5, s.h, 0.55, s.mur, s.sombre);
   if (r() < 0.8) {
@@ -321,8 +431,9 @@ function bureau(lots: Lots, l: number, s: Style, r: () => number): void {
       const x = -l / 2 + (k + 0.5) * lb;
       m.faces = 1;
       m.eclat = r() < 0.28 ? 6 : 0;
+      m.motif = 200;
       m.boite(x, y + 1.95, -0.2, lb - 0.3, 2.1, 0.05, VERRE);
-      m.eclat = 0;
+      m.eclat = m.motif = 0;
       m.faces = 5;
       if (!bandeau) v.boite(x, y + 1.95, -0.1, 0.06, 2.1, 0.08, 0xc9cdd0);
       if (r() < 0.3) clim(lots, x, y + 0.5, 0.2);

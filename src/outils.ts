@@ -52,7 +52,7 @@ export class Lot {
   matrice = new THREE.Matrix4();
   /** Lueur nocturne des prochaines pièces, voir materiaux.ts. */
   eclat = 0;
-  /** Motif des prochaines pièces : 0 = uni, n = n lames par mètre, 30 + n = n ondes verticales par mètre, 50 + n = claustra de n trous par mètre, 100 = briques. */
+  /** Motif des prochaines pièces : 0 = uni, n = n lames par mètre, 30 + n = n ondes verticales par mètre, 50 + n = claustra de n trous par mètre, 100 = briques, 200 = vitre. */
   motif = 0;
   /** Nombre de faces dessinées par boîte : 5 omet le dos, 1 ne garde que la face avant. */
   faces = 6;

@@ -34,15 +34,26 @@ export function materiauDecor(options: THREE.MeshLambertMaterialParameters = {},
   m.onBeforeCompile = (s) => {
     s.uniforms.uNuit = TEMPS.nuit;
     s.uniforms.uMouille = TEMPS.mouille;
+    s.uniforms.uHorizon = TEMPS.horizon;
+    s.uniforms.uZenith = TEMPS.zenith;
     s.uniforms.uTaches = { value: patine ? tachesMurs() : null };
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 aspect; varying vec2 vAspect; varying vec2 vMetres; varying vec4 vLieu;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAspect = aspect; vMetres = uv * 4.; vLieu = vec4(position, abs(normal.y));');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uNuit; uniform float uMouille; varying vec2 vAspect; varying vec2 vMetres; varying vec4 vLieu; uniform sampler2D uTaches;')
+      .replace('#include <common>', '#include <common>\nuniform float uNuit; uniform float uMouille; uniform vec3 uHorizon; uniform vec3 uZenith; varying vec2 vAspect; varying vec2 vMetres; varying vec4 vLieu; uniform sampler2D uTaches;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         ${patine ? PATINE : ''}
-        if (vAspect.y > 90.) {
+        if (vAspect.y > 190.) {
+          // Vitre : le ciel, et la silhouette d'en face, s'y reflètent quand on la regarde de biais.
+          vec3 vers = normalize(vViewPosition);
+          vec3 re = (vec4(reflect(-vers, normal), 0.) * viewMatrix).xyz;
+          float ville = .16 + .1 * sin(re.x * 9. + vLieu.z * .3) + .06 * sin(re.z * 23. + vLieu.x * .5);
+          vec3 ciel = mix(uHorizon, uZenith, smoothstep(.05, .7, re.y));
+          float f = .16 + .84 * pow(1. - clamp(dot(vers, normal), 0., 1.), 3.);
+          float cadre = smoothstep(.0, .02, abs(fract(vMetres.x * .9) - .5));
+          totalEmissiveRadiance += mix(vec3(.05, .045, .04) * (1. - uNuit), ciel, smoothstep(ville - .02, ville + .02, re.y)) * f * .75 * cadre;
+        } else if (vAspect.y > 90.) {
           // Briques en quinconce, joints clairs.
           vec2 q = vMetres * vec2(3., 7.);
           float rang = floor(q.y);
