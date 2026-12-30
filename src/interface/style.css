@@ -70,6 +70,10 @@ details { position: relative; }
 .reglages { position: absolute; right: 0; top: 52px; width: 230px; max-height: calc(100dvh - 80px); overflow-y: auto; padding: 14px 16px; background: rgb(29 23 18 / .92); }
 fieldset { margin: 0; border: 0; padding: 0; }
 fieldset + fieldset { margin-top: 10px; padding-top: 12px; border-top: 1px solid rgb(255 246 220 / .25); }
+.credits { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgb(255 246 220 / .25); font-size: 14px; font-weight: 500; }
+.credits h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--jaune); }
+.credits p { margin: 4px 0 0; }
+.credits a { color: inherit; }
 #horloge { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--jaune); }
 #heure { width: 100%; height: 36px; margin: 0; }
 legend { float: left; width: 100%; color: var(--jaune); padding: 0 0 4px; }

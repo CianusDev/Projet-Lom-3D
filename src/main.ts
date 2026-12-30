@@ -11,6 +11,7 @@ import { ModeleMoto } from './moto/modele';
 import { avancer, MOTO, nouvelEtat, type EtatMoto } from './moto/physique';
 import { Poussiere } from './moto/poussiere';
 import { SonMoto } from './son';
+import { SonsRue } from './sonsRue';
 import { Qualite, type Niveau } from './qualite';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -73,6 +74,7 @@ function lancer(): void {
   // Le navigateur n'autorise le son qu'après un geste : tout est créé au clic de départ.
   let audio: AudioContext | null = null;
   let son: SonMoto | null = null;
+  let rue: SonsRue | null = null;
   let muet = false;
   const reglerSon = () => {
     if (son) son.sortie.gain.setTargetAtTime(muet ? 0 : 0.7, son.ctx.currentTime, 0.05);
@@ -117,6 +119,9 @@ function lancer(): void {
     try {
       audio = new AudioContext();
       son = new SonMoto(audio);
+      rue = new SonsRue(audio, son.sortie);
+      void rue.charger();
+      reglerSon();
     } catch (erreur) {
       console.warn('Jeu lancé sans son', erreur);
     }
@@ -170,6 +175,7 @@ function lancer(): void {
 
     if (pilotage.actif) camera.avancer(image, dt);
     else presenter(camera.objet, image, maintenant / 1000);
+    rue?.avancer(camera.objet, ambiance.heure, ambiance.pluie, dt);
     const portee = pilotage.actif ? 16 : 6;
     ambiance.avancer(dt, camera.objet, image.x, image.z, { x: image.x - Math.sin(image.cap) * portee, z: image.z - Math.cos(image.cap) * portee });
     monde.lueurs.opacity = ambiance.nuit * 0.75;

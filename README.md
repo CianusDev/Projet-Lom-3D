@@ -2,7 +2,7 @@
 
 Un jeu 3D dans le navigateur où l'on incarne un conducteur de zémidjan dans un quartier de Lomé.
 
-**État : étape 2 en cours, ambiance.** Une moto pilotable dans une rue fictive de 200 m, avec étals, arbres, cycle jour/nuit et pluie. Pas encore de sons de rue, de circulation ni de mission.
+**État : étape 2 en cours, ambiance.** Une moto pilotable dans une rue fictive de 200 m, avec étals, arbres, cycle jour/nuit, pluie et sons de rue placés dans l'espace. Pas encore de circulation ni de mission.
 
 ## Lancer le jeu
 
@@ -43,6 +43,7 @@ npm run dev
 | `src/moto/physique.ts` | Physique de la moto ; tous les réglages de conduite sont en haut du fichier |
 | `src/moto/moteur.ts` | Régime et boîte de vitesses |
 | `src/son.ts` | Bruit du moteur, klaxon, roulement, chocs |
+| `src/sonsRue.ts` | Marché, maquis, vendeur de glaces et nuit, selon l'heure et la position |
 | `src/moto/modele.ts` | Moto et conducteur en 3D |
 | `src/monde/soleil.ts` | Position réelle du soleil à Lomé, un 15 décembre |
 | `src/monde/ambiance.ts` | Ciel, heure, pluie, éclairage de nuit |
@@ -54,5 +55,5 @@ Repère : x = est, z = sud, en mètres, comme dans le script de téléchargement
 ## Choix faits à cette étape
 
 - **Physique maison plutôt que Rapier.** Une seule moto et des murs simples n'ont pas besoin d'un moteur complet, et le jeu reste léger. À revoir quand la circulation arrivera.
-- **Aucun fichier importé.** Modèles, textures et sons sont fabriqués par le code ; voir `CREDITS.md`.
+- **Peu de fichiers importés.** Modèles, textures et bruits de la moto sont fabriqués par le code. Seuls les sons de rue sont des enregistrements, limités à un usage non commercial ; voir `CREDITS.md`.
 - **Moto, tenue et enseignes inventées.** Elles seront remplacées par des observations faites sur place.
