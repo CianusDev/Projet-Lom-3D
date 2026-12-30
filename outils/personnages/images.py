@@ -127,7 +127,7 @@ def tete(depot, nom):
         ref &= peau_de(s)
     moy = s[ref].mean(0)
     g, gm = lum(s), lum(moy)
-    oeil = (x < .25) & (y > .58)
+    oeil = (x < .32) & (y > .715)
     coiffe = np.zeros((C, C), bool)
     if nom == 'm204_head':
         coiffe = ((y > .58) & (x >= .36)) | ((y > .62) & (y < .78) & (x > .1))

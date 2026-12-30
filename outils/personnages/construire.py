@@ -560,7 +560,10 @@ def bandeau(m, crane):
 def sans_bouche(m):
     """Retire les dents et la langue, jamais visibles, mais garde les yeux."""
     u = m[2].reshape(-1, 3, 2).mean(1)
-    return garder(m, ~((u[:, 0] < 0.235) & (u[:, 1] < 0.42) & ~((u[:, 0] > 0.195) & (u[:, 1] < 0.17))))
+    z = m[0][:, 2].reshape(-1, 3).mean(1)
+    # Des cheveux occupent le même coin de l'image chez certaines femmes : ils sont derrière, la bouche devant.
+    devant = z > m[0][:, 2].max() - 0.13
+    return garder(m, ~(devant & (u[:, 0] < 0.235) & (u[:, 1] < 0.42) & ~((u[:, 0] > 0.195) & (u[:, 1] < 0.17))))
 
 
 def poser(m, piece, zone, pos=None):
@@ -574,10 +577,14 @@ def encolure(m, avatar, peau):
     if (t[0][:, 1].max()) < 1.6:  # un enfant garde toujours sa propre tête
         return
     cou = 1.50 if avatar.startswith(('Female', 'Business_Female', 'Medical', 'Pilot')) else 1.555
-    p, n, u, w = garder(t, t[0][:, 1].reshape(-1, 3).max(1) < cou)
+    garde = t[0][:, 1].reshape(-1, 3).max(1) < cou
+    if avatar == 'Male_Adult_09':  # sa queue de cheval descend aussi bas que la nuque
+        uv = t[2].reshape(-1, 3, 2).mean(1)
+        garde &= ~((uv[:, 0] > 0.55) & (uv[:, 1] < 0.36))
+    p, n, u, w = garder(t, garde)
     # Vers le haut, on resserre autour du cou : le bord reste caché dans la nuque.
     v = p - [0, 0, -0.045]
-    r, lim = np.hypot(v[:, 0], v[:, 2]), 0.2 - 0.155 * lisse(cou - 0.06, cou - 0.012, p[:, 1])
+    r, lim = np.hypot(v[:, 0], v[:, 2]), 0.2 - 0.15 * lisse(cou - 0.095, cou - 0.02, p[:, 1])
     k = np.minimum(1, lim / np.maximum(r, 1e-6))
     p = np.stack([v[:, 0] * k, p[:, 1], v[:, 2] * k - 0.045], 1)
     # Un peu en retrait, pour passer sous la peau de la tête choisie. `peau` : un point de bras ou de main sur l'image du corps.
