@@ -4,7 +4,11 @@
  */
 import type { PerspectiveCamera } from 'three';
 import { Vector3 } from 'three';
-import { ETALS } from './monde/plan';
+import { ETALS, RUES, surRue } from './monde/plan';
+
+/** Le vendeur longe le Grand Marché, côté nord. */
+const TRAJET_VENDEUR = RUES.filter((r) => r.nom === 'Rue du Grand Marché')
+  .sort((a, b) => Math.abs(a.p[0]![0] + a.p.at(-1)![0] - 455) - Math.abs(b.p[0]![0] + b.p.at(-1)![0] - 455))[0]!;
 
 const FICHIERS = import.meta.glob<string>('./assets/sons/*.mp3', { eager: true, query: '?url', import: 'default' });
 
@@ -12,14 +16,15 @@ const FICHIERS = import.meta.glob<string>('./assets/sons/*.mp3', { eager: true, 
 export function pointsDeMarche(): { x: number; z: number }[] {
   const points: { x: number; z: number; n: number }[] = [];
   for (const e of ETALS) {
-    const p = points.find((q) => q.x * e.x > 0 && Math.hypot(q.x / q.n - e.x, q.z / q.n - e.z) < 26);
+    const p = points.find((q) => Math.hypot(q.x / q.n - e.x, q.z / q.n - e.z) < 24);
     if (p) {
       p.x += e.x;
       p.z += e.z;
       p.n++;
     } else points.push({ x: e.x, z: e.z, n: 1 });
   }
-  return points.map((p) => ({ x: p.x / p.n, z: p.z / p.n }));
+  // On garde les groupes les plus fournis : un étal isolé ne fait pas un marché.
+  return points.sort((a, b) => b.n - a.n).slice(0, 12).map((p) => ({ x: p.x / p.n, z: p.z / p.n }));
 }
 
 /** Rampe : 0 avant `a`, 1 après `b`. */
@@ -66,13 +71,13 @@ export class SonsRue {
   private trompe: AudioBuffer | null = null;
   private readonly vendeur: PannerNode;
   private readonly volumeVendeur: GainNode;
-  private trajet = 40;
-  private sens = -1;
+  private trajet = 20;
+  private sens = 1;
   private prochaine = 4;
   private readonly devant = new Vector3();
 
   constructor(private readonly ctx: BaseAudioContext, private readonly sortie: AudioNode) {
-    this.vendeur = this.point(5.4, 40, 7);
+    this.vendeur = this.point(181, -73, 6);
     this.volumeVendeur = ctx.createGain();
     this.volumeVendeur.connect(this.vendeur).connect(sortie);
   }
@@ -91,12 +96,12 @@ export class SonsRue {
     const marches = ['marche-1', 'marche-2'].flatMap((n) => sons.get(n) ?? []).map((b) => boucler(this.ctx, b));
     if (marches.length) pointsDeMarche().forEach((p, i) => {
       // Chaque point démarre ailleurs dans l'enregistrement, pour ne pas s'entendre en double.
-      this.boucle(marches[i % marches.length]!, 'marche', 1.5, this.point(p.x, p.z, 6), i * 0.37);
+      this.boucle(marches[i % marches.length]!, 'marche', 0.85, this.point(p.x, p.z, 6), i * 0.37);
     });
     const maquis = sons.get('maquis');
-    if (maquis) this.boucle(boucler(this.ctx, maquis), 'maquis', 1.4, this.point(7.6, 78, 5));
+    if (maquis) this.boucle(boucler(this.ctx, maquis), 'maquis', 0.9, this.point(128, -57, 5));
     const nuit = sons.get('nuit');
-    if (nuit) this.boucle(boucler(this.ctx, nuit), 'nuit', 0.8, null);
+    if (nuit) this.boucle(boucler(this.ctx, nuit), 'nuit', 0.55, null);
     this.trompe = sons.get('fan-milk') ?? null;
   }
 
@@ -144,8 +149,13 @@ export class SonsRue {
 
     // Le vendeur remonte et redescend le trottoir à pied, et sonne de temps en temps.
     this.trajet += this.sens * 1.1 * dt;
-    if (Math.abs(this.trajet) > 80) this.sens = -Math.sign(this.trajet);
-    this.vendeur.positionZ.setTargetAtTime(this.trajet, t, 0.05);
+    if (this.trajet < 2 || this.trajet > 100) this.sens = this.trajet < 2 ? 1 : -1;
+    const ici = surRue(TRAJET_VENDEUR, this.trajet);
+    if (ici) {
+      const e = TRAJET_VENDEUR.demi + 0.6;
+      this.vendeur.positionX.setTargetAtTime(ici.x - ici.dz * e, t, 0.05);
+      this.vendeur.positionZ.setTargetAtTime(ici.z + ici.dx * e, t, 0.05);
+    }
     this.prochaine -= dt;
     if (this.prochaine <= 0) {
       this.prochaine = 11 + Math.random() * 14;

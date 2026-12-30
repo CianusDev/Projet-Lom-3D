@@ -69,51 +69,6 @@ export function textureSable(): THREE.CanvasTexture {
   }, true);
 }
 
-/** Variation large et douce, multipliée au sol pour casser la répétition. */
-export function textureUsure(): THREE.CanvasTexture {
-  return toile(256, 1024, (c) => {
-    const r = hasard(23);
-    c.clearRect(0, 0, 256, 1024);
-    for (let i = 0; i < 150; i++) {
-      const x = r() * 256, y = r() * 1024, ra = 10 + r() * 50;
-      const g = c.createRadialGradient(x, y, 0, x, y, ra);
-      const k = choisir(r, ['178,132,88', '178,132,88', '70,55,42']);
-      g.addColorStop(0, `rgba(${k},${0.12 + r() * 0.22})`);
-      g.addColorStop(1, `rgba(${k},0)`);
-      c.fillStyle = g;
-      c.fillRect(x - ra, y - ra, 2 * ra, 2 * ra);
-    }
-  });
-}
-
-/** Ruban de sable aux bords irréguliers, opaque au centre (u) et répété en longueur (v). */
-export function textureBordSable(): THREE.CanvasTexture {
-  const t = toile(256, 1024, (c) => {
-    const r = hasard(31);
-    c.fillStyle = '#b98f63';
-    c.fillRect(0, 0, 256, 1024);
-    for (let i = 0; i < 260; i++) {
-      c.fillStyle = choisir(r, ['rgba(150,98,58,.2)', 'rgba(222,190,146,.2)']);
-      c.beginPath();
-      c.arc(r() * 256, r() * 1024, 4 + r() * 22, 0, 7);
-      c.fill();
-    }
-    grain(c, 256, 1024, 30, 9);
-    const img = c.getImageData(0, 0, 256, 1024);
-    for (let y = 0; y < 1024; y++) {
-      const a = (y / 1024) * 2 * Math.PI;
-      const bord = 118 + 34 * Math.sin(3 * a) + 22 * Math.sin(7 * a + 1) + 12 * Math.sin(17 * a + 2);
-      for (let x = 0; x < 256; x++) {
-        const k = (bord - x) / 60 + (r() - 0.5) * 0.35;
-        img.data[(y * 256 + x) * 4 + 3] = 255 * Math.min(1, Math.max(0, k));
-      }
-    }
-    c.putImageData(img, 0, 0);
-  });
-  t.wrapT = THREE.RepeatWrapping;
-  return t;
-}
-
 export function textureTrou(): THREE.CanvasTexture {
   return toile(256, 256, (c) => {
     const r = hasard(41);
@@ -169,8 +124,9 @@ export function textureEnduit(): THREE.CanvasTexture {
   }, true);
 }
 
-/** Enseignes inventées, dans l'esprit des enseignes peintes à la main. */
+/** Enseignes inventées, dans l'esprit des enseignes peintes à la main. La première est réservée au marché. */
 const ENSEIGNES: [string, string, string, string][] = [
+  ['Grand Marché de Lomé', 'Adawlato', '#0f6b4a', '#ffd640'],
   ['Quincaillerie La Grâce', 'Fer · Ciment · Peinture', '#f4c534', '#8c1d18'],
   ['Akofa Couture', 'Dames & Messieurs', '#1f6f5c', '#fff3d6'],
   ['Coiffure Dieu Merci', 'Tresses · Mèches · Soins', '#d8437a', '#fffbe9'],
@@ -183,37 +139,80 @@ const ENSEIGNES: [string, string, string, string][] = [
   ['Menuiserie Le Rabot', 'Lits · Portes · Salons', '#8a5a2b', '#fff0cf'],
   ['Cafétéria du Carrefour', 'Café · Omelette · Spaghetti', '#ef7d1a', '#2b1408'],
   ['Studio Photo Lumière', 'Identité · Mariage · Baptême', '#223a70', '#ffd23f'],
+  ['Wax & Bazin Chez Dédé', 'Tissus de fête', '#f0a51e', '#4a1552'],
+  ['Mèches Belle Reine', 'Perruques · Cosmétiques', '#2a1a2e', '#ff9ec4'],
+  ['Chaussures Le Pas Sûr', 'Homme · Femme · Enfant', '#e9e2d0', '#1d3f73'],
+  ['Alimentation La Paix', 'Boissons fraîches', '#c3281c', '#ffffff'],
+  ['Sacs et Valises Yao', 'Voyage · École', '#2c7a8c', '#fff5d8'],
+  ['Friperie Bon Choix', 'Arrivage chaque semaine', '#fff7e0', '#c04a12'],
+  ['Électro Vision', 'Ventilateurs · Radios · Lampes', '#142b52', '#7fe0ff'],
+  ['Bijouterie Sika', 'Or · Argent · Perles', '#5a1616', '#f6cf6a'],
+  ['Ustensiles Maman Ama', 'Marmites · Bassines · Plats', '#6fae3a', '#17320c'],
+  ['Librairie du Savoir', 'Cahiers · Livres · Photocopie', '#fbe36a', '#1c4a2c'],
+  ['Restaurant Le Baobab', 'Fufu · Akoumé · Poisson braisé', '#3b2415', '#ffc46b'],
 ];
 export const NB_ENSEIGNES = ENSEIGNES.length;
+const RANGS = NB_ENSEIGNES / 2;
+
+/** Cadre un panneau sur l'enseigne `i` de la planche, rangée sur deux colonnes. */
+export function uvEnseigne(uv: THREE.BufferAttribute, i: number): void {
+  for (let k = 0; k < uv.count; k++) uv.setXY(k, ((i % 2) + uv.getX(k)) / 2, 1 - (Math.floor(i / 2) + 1 - uv.getY(k)) / RANGS);
+}
 
 export function textureEnseignes(): THREE.CanvasTexture {
-  const h = 2048 / NB_ENSEIGNES;
-  return toile(1024, 2048, (c) => {
+  const h = 2048 / RANGS;
+  return toile(2048, 2048, (c) => {
     const r = hasard(61);
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     ENSEIGNES.forEach(([nom, detail, fond, encre], i) => {
-      const y = i * h;
+      const x = (i % 2) * 1024, y = Math.floor(i / 2) * h;
       c.fillStyle = fond;
-      c.fillRect(0, y, 1024, h);
+      c.fillRect(x, y, 1024, h);
       c.strokeStyle = encre;
       c.lineWidth = 5;
-      c.strokeRect(12, y + 11, 1000, h - 22);
+      c.strokeRect(x + 12, y + 11, 1000, h - 22);
       let t = 84;
       do c.font = `900 ${(t -= 2)}px "Arial Narrow", "Roboto Condensed", Impact, sans-serif`;
       while (c.measureText(nom).width > 930);
       c.fillStyle = 'rgba(0,0,0,.28)';
-      c.fillText(nom, 516, y + h * 0.42 + 4);
+      c.fillText(nom, x + 516, y + h * 0.42 + 4);
       c.fillStyle = encre;
-      c.fillText(nom, 512, y + h * 0.42);
+      c.fillText(nom, x + 512, y + h * 0.42);
       c.font = 'italic 700 34px Georgia, serif';
-      c.fillText(detail, 512, y + h * 0.77);
+      c.fillText(detail, x + 512, y + h * 0.77);
       for (let k = 0; k < 26; k++) {
         c.fillStyle = `rgba(95,65,40,${r() * 0.16})`;
-        c.fillRect(r() * 1024, y + r() * h, r() * 90, 1 + r() * 5);
+        c.fillRect(x + r() * 930, y + r() * (h - 6), r() * 90, 1 + r() * 5);
       }
     });
   });
+}
+
+export function textureBitume(): THREE.CanvasTexture {
+  return toile(512, 512, (c) => {
+    const r = hasard(37);
+    c.fillStyle = '#6d6963';
+    c.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 60; i++) tache(c, 512, r() * 512, r() * 512, 20 + r() * 80, choisir(r, ['rgba(50,47,44,.22)', 'rgba(140,130,118,.18)']));
+    for (let i = 0; i < 1600; i++) {
+      c.fillStyle = choisir(r, ['rgba(150,144,134,.35)', 'rgba(38,36,34,.4)']);
+      c.fillRect(r() * 512, r() * 512, 1 + r() * 2, 1 + r() * 2);
+    }
+    // Fissures et rustines.
+    c.strokeStyle = 'rgba(35,32,30,.55)';
+    for (let i = 0; i < 5; i++) {
+      let x = 60 + r() * 390, y = 60 + r() * 390;
+      c.lineWidth = 1 + r() * 1.5;
+      c.beginPath();
+      c.moveTo(x, y);
+      for (let k = 0; k < 9; k++) c.lineTo((x = Math.min(500, Math.max(12, x + (r() - 0.5) * 60))), (y = Math.min(500, Math.max(12, y + (r() - 0.4) * 44))));
+      c.stroke();
+    }
+    c.fillStyle = 'rgba(48,46,44,.5)';
+    c.fillRect(90, 300, 120, 74);
+    grain(c, 512, 512, 22, 12);
+  }, true);
 }
 
 /** Touffe de feuilles à fond transparent. */
@@ -283,17 +282,5 @@ export function textureOmbre(): THREE.CanvasTexture {
     g.addColorStop(1, 'rgba(24,15,8,0)');
     c.fillStyle = g;
     c.fillRect(0, 0, 64, 64);
-  });
-}
-
-/** Dégradé sombre au pied des façades : opaque côté mur (haut), transparent côté rue. */
-export function texturePiedMur(): THREE.CanvasTexture {
-  return toile(4, 64, (c) => {
-    const g = c.createLinearGradient(0, 0, 0, 64);
-    g.addColorStop(0, 'rgba(38,22,10,.62)');
-    g.addColorStop(0.3, 'rgba(38,22,10,.28)');
-    g.addColorStop(1, 'rgba(38,22,10,0)');
-    c.fillStyle = g;
-    c.fillRect(0, 0, 4, 64);
   });
 }

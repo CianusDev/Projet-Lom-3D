@@ -5,7 +5,7 @@
  * sol et de la vitesse, et l'inclinaison découle de la courbure. Chaque roue suit
  * le relief à travers une suspension, d'où les vibrations et les nids-de-poule.
  */
-import { hauteurEn, marge, solEn, type Sol } from '../monde/plan';
+import { DEPART, hauteurEn, marge, solEn, type Sol } from '../monde/plan';
 import { avancerMoteur, nouveauMoteur, type EtatMoteur } from './moteur';
 
 export interface Commandes {
@@ -60,7 +60,7 @@ export interface EtatMoto {
   tempsArret: number;
 }
 
-export function nouvelEtat(x = 1.8, z = 88, cap = 0): EtatMoto {
+export function nouvelEtat(x = DEPART.x, z = DEPART.z, cap = DEPART.cap): EtatMoto {
   return {
     x, z, cap, vitesse: 0, direction: 0, courbure: 0, inclinaison: 0,
     avant: 0, vAvant: 0, arriere: 0, vArriere: 0, acceleration: 0,

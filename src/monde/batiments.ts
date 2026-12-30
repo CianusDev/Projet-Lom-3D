@@ -1,193 +1,329 @@
-/** Bâtiments fictifs : commerces en rez-de-chaussée, un à trois niveaux, couleurs passées. */
+/**
+ * Bâtiments du quartier. Les contours sont réels (OpenStreetMap, Google, Microsoft) ; les hauteurs,
+ * les façades, les couleurs et les commerces sont inventés, faute de relevé sur place.
+ */
 import * as THREE from 'three';
-import { choisir, hasard, Lot } from '../outils';
-import { materiauDecor } from './materiaux';
-import { NB_ZONES, PLACE, RUE, zoneDe } from './plan';
-import { NB_ENSEIGNES, textureEnduit, textureEnseignes, textureLueur, texturePiedMur } from './textures';
+import { choisir, deplacer, hasard, Lot } from '../outils';
+import { materiauDecor, materiauGrille } from './materiaux';
+import { cathedrale, grandMarche } from './monuments';
+import { BATIMENTS, champLibre, champMurs, dansPolygone, lireChamp, NX, NZ, PAS_GRILLE, ZONE, type Point } from './plan';
+import { NB_ENSEIGNES, textureEnduit, textureEnseignes, textureLueur, uvEnseigne } from './textures';
+import { cleTroncon, ombres, type Troncons } from './troncons';
 
-const MURS = [0xe8d3a6, 0xd9b27a, 0xf0e6d2, 0xa9c4b4, 0xe2a98a, 0x9fbcd0, 0xd8cfc0, 0xe6c35c, 0xc98f74, 0xc4cfa6];
-const VOLETS = [0x2f5d8c, 0x2e6b4f, 0x7d3b2a, 0x6d6f70, 0x9a5a2c, 0x3d6f7a];
+const MURS = [0xe8d3a6, 0xd9b27a, 0xf0e6d2, 0xa9c4b4, 0xe2a98a, 0x9fbcd0, 0xd8cfc0, 0xe6c35c, 0xc98f74, 0xc4cfa6, 0xefe9dd, 0xb9b3a8, 0xd8b7a0, 0x8fb0a8];
+const VOLETS = [0x2f5d8c, 0x2e6b4f, 0x7d3b2a, 0x6d6f70, 0x9a5a2c, 0x3d6f7a, 0x8c9396, 0xb0482e];
 const TOLES = [0x9a7a63, 0x8d8f8e, 0x7f4c38, 0xa9a49a];
+const BACHES = [0x2f6fb5, 0x2f6fb5, 0x2a8a5e, 0xd9702a, 0xc9b99a];
 const MARCHANDISES = [0xd8412f, 0xf2b632, 0x2f77b5, 0x3c9a5f, 0xefe6d5, 0xd96c9c, 0xe07b2c];
-const POUSSIERE = 0xa87850;
+export const POUSSIERE = 0xa87850;
 
-const translation = (x: number, y: number, z: number) => new THREE.Matrix4().makeTranslation(x, y, z);
+/** `details` : marchandises et menue déco, dessinées de près seulement et sans ombre portée. */
+export interface Lots { murs: Lot; details: Lot; grilles: Lot; enseignes: Lot; lueurs: Lot }
+interface Style { mur: number; clair: number; sombre: number; volet: number; etages: number; rdc: number }
 
-interface Lots { murs: Lot[]; enseignes: Lot; pieds: Lot; lueurs: Lot; suivante: number }
+const NIVEAU = 3.1;
+const teinte = (c: THREE.ColorRepresentation, k: number) => new THREE.Color(c).multiplyScalar(k);
 
-/** Dessine un bâtiment dont la façade est en z = 0, tournée vers +z, et le corps derrière. */
-function batiment(lots: Lots, pose: THREE.Matrix4, l: number, p: number, graine: number): void {
-  const r = hasard(graine);
-  const m = lots.murs[zoneDe(pose.elements[14])]!;
-  m.matrice.copy(pose);
-  const etages = choisir(r, [0, 1, 1, 1, 2, 2]);
-  const mur = choisir(r, MURS);
-  const clair = new THREE.Color(mur).lerp(new THREE.Color(0xffffff), 0.45).getHex();
-  const sombre = new THREE.Color(mur).multiplyScalar(0.6).getHex();
-  const volet = choisir(r, VOLETS);
-  const rdc = 4;
-  const niveau = 3.1;
-  const h = rdc + etages * niveau;
+/** Panneau peint, face vers +z. */
+export function enseigne(lots: Lots, i: number, x: number, y: number, z: number, l: number, h: number, eclat: number): void {
+  const g = new THREE.PlaneGeometry(l, h);
+  uvEnseigne(g.attributes.uv as THREE.BufferAttribute, i);
+  lots.enseignes.matrice.copy(lots.murs.matrice);
+  lots.enseignes.eclat = eclat;
+  lots.enseignes.ajouter(g, deplacer(x, y, z), 0xffffff);
+}
 
-  // Le rez-de-chaussée est un cadre, pour que les boutiques ouvertes aient une vraie profondeur.
-  const fond = 2.4;
-  m.boite(0, h / 2, -fond - (p - fond) / 2, l, h, p - fond, mur, sombre);
-  m.boite(0, (h + 2.9) / 2, -fond / 2, l, h - 2.9, fond, mur);
-  m.boite(0, 0.06, 0.1, l, 0.12, 0.5, 0xb5aa9a, POUSSIERE);
+/** Pan de façade commerçante de largeur `l`, centré sur l'origine de la matrice, tourné vers +z. */
+function devanture(lots: Lots, l: number, s: Style, r: () => number): void {
+  const m = lots.murs;
+  m.faces = 5;
+  const { mur, sombre, volet } = s;
+  const h = s.rdc + s.etages * NIVEAU;
+  const fond = 1.3;
+  const linteau = s.rdc - 1.1;
+  m.boite(0, (h + linteau) / 2, -0.15, l, h - linteau, 0.3, mur);
+  m.boite(0, linteau + 0.02, -fond / 2, l, 0.04, fond, sombre);
+  m.boite(0, 0.07, 0.15, l, 0.14, 0.7, 0xb5aa9a, POUSSIERE);
 
-  lots.pieds.matrice.copy(pose);
-  lots.pieds.ajouter(new THREE.PlaneGeometry(l, 1.3).rotateX(-Math.PI / 2), translation(0, 0.014, 1), 0xffffff);
-
-  const baies = Math.max(2, Math.round(l / 3.2));
+  const baies = Math.max(1, Math.round(l / 3.1));
   const lb = l / baies;
   for (let i = 0; i <= baies; i++) {
-    const x = -l / 2 + i * lb;
-    const e = i === 0 || i === baies ? 0.25 : 0;
-    const cx = x + (i === 0 ? e : i === baies ? -e : 0);
-    m.boite(cx, 1.45, -fond / 2, 0.5, 2.9, fond, mur, sombre);
-    m.boite(cx, 0.35, 0.02, 0.54, 0.7, 0.06, sombre, POUSSIERE);
+    const x = -l / 2 + i * lb + (i === 0 ? 0.2 : i === baies ? -0.2 : 0);
+    m.boite(x, linteau / 2, -fond / 2, 0.42, linteau, fond, mur, sombre);
+    m.boite(x, 0.35, 0.02, 0.46, 0.7, 0.06, sombre, POUSSIERE);
   }
   for (let i = 0; i < baies; i++) {
     const x = -l / 2 + (i + 0.5) * lb;
-    const lo = lb - 0.5;
-    if (r() < 0.45) {
-      // Rideau métallique fermé, avec ses nervures.
-      m.boite(x, 1.45, -0.2, lo, 2.9, 0.06, volet, new THREE.Color(volet).lerp(new THREE.Color(POUSSIERE), 0.45));
-      for (let k = 0; k < 9; k++) m.boite(x, 0.3 + k * 0.3, -0.15, lo, 0.05, 0.05, new THREE.Color(volet).multiplyScalar(0.7));
+    const lo = lb - 0.42;
+    if (r() < 0.4) {
+      m.motif = 9;
+      m.boite(x, linteau / 2, -0.2, lo, linteau, 0.06, volet, new THREE.Color(volet).lerp(new THREE.Color(POUSSIERE), 0.45));
+      m.motif = 0;
     } else {
-      // Boutique ouverte : l'intérieur s'éclaire à la tombée de la nuit.
-      m.eclat = 0.9;
-      m.boite(x, 0.04, -fond / 2, lo, 0.08, fond, 0x8a8178);
-      m.boite(x, 1.45, -fond + 0.03, lo, 2.9, 0.06, 0x4b4038);
-      for (let e = 0; e < 3; e++) {
-        const y = 0.75 + e * 0.65;
-        m.boite(x, y, -fond + 0.3, lo - 0.2, 0.05, 0.5, 0x6a4a30);
-        for (let k = 0; k < 7; k++) {
-          const hh = 0.18 + r() * 0.3;
-          m.boite(x - lo / 2 + 0.3 + (k * (lo - 0.6)) / 6, y + hh / 2, -fond + 0.32, 0.26, hh, 0.3, choisir(r, MARCHANDISES));
-        }
-      }
-      m.eclat = 0.45;
-      m.boite(x, 0.5, -0.65, lo * 0.7, 0.95, 0.5, choisir(r, [0x7a5232, 0x3f6d8a, 0xb0a490]), 0x5a4028);
-      m.eclat = 14;
-      m.boite(x, 2.84, -1, 0.9, 0.04, 0.07, 0xfff4dc);
-      m.eclat = 0;
-      lots.lueurs.matrice.copy(pose);
-      lots.lueurs.ajouter(new THREE.PlaneGeometry(lo + 1.6, 3.6).rotateX(-Math.PI / 2), translation(x, 0.02, 1.5), 0xffffff);
+      boutique(lots, x, lo, linteau, fond, r);
     }
   }
 
-  // Enseigne peinte, puis auvent en tôle juste dessous.
-  const le = Math.min(l - 0.6, 6.6);
-  const he = (le * 2048) / NB_ENSEIGNES / 1024;
-  m.boite(0, 3.02 + he / 2, 0.06, le + 0.12, he + 0.12, 0.12, 0x5b5148);
-  const g = new THREE.PlaneGeometry(le, he);
-  const i = lots.suivante++ % NB_ENSEIGNES;
-  for (let k = 0; k < 4; k++) g.attributes.uv!.setY(k, 1 - (i + 1 - g.attributes.uv!.getY(k)) / NB_ENSEIGNES);
-  lots.enseignes.matrice.copy(pose);
-  lots.enseignes.eclat = r() < 0.6 ? 0.55 : 0.04;
-  lots.enseignes.ajouter(g, translation(0, 3.02 + he / 2, 0.13), 0xffffff);
-  if (r() < 0.75) {
+  // Enseigne peinte, puis auvent en tôle ou bâche juste dessous.
+  const he = 0.86;
+  if (r() < 0.82) {
+    const le = Math.min(l - 0.5, he * 6);
+    const y = linteau + 0.12 + he / 2;
+    m.boite(0, y, 0.06, le + 0.12, he + 0.1, 0.12, 0x5b5148);
+    enseigne(lots, 1 + Math.floor(r() * (NB_ENSEIGNES - 1)), 0, y, 0.13, le, he, r() < 0.6 ? 0.55 : 0.04);
+  }
+  const auvent = r();
+  if (auvent < 0.5) {
     const tole = choisir(r, TOLES);
-    m.boite(0, 2.74, 0.62, l - 0.3, 0.04, 1.35, tole, tole, 0.2);
-    for (let k = 0; k < l * 2 - 1; k++) m.boite(-l / 2 + 0.4 + k * 0.5, 2.77, 0.62, 0.07, 0.04, 1.35, new THREE.Color(tole).multiplyScalar(0.75), undefined, 0.2);
+    m.motif = 0;
+    m.boite(0, linteau - 0.16, 0.62, l - 0.2, 0.05, 1.35, tole, tole, 0.2);
+  } else if (auvent < 0.78) {
+    const bache = choisir(r, BACHES);
+    m.boite(0, linteau - 0.3, 0.8, l - 0.5, 0.03, 1.75, bache, bache, 0.28);
+    for (const x of [-l / 2 + 0.4, l / 2 - 0.4]) m.boite(x, (linteau - 0.5) / 2, 1.6, 0.05, linteau - 0.5, 0.05, 0x7a5a3c);
   }
 
-  for (let e = 0; e < etages; e++) {
-    const y = rdc + 0.25 + e * niveau;
-    m.boite(0, y - 0.1, 0.05, l + 0.06, 0.16, 0.16, clair);
-    const balcon = r() < 0.55;
-    if (balcon) {
-      m.boite(0, y, 0.5, l - 0.8, 0.14, 1, clair);
-      const metal = choisir(r, [0x3a3f42, 0xe6e2d6, volet]);
-      m.boite(0, y + 1, 0.96, l - 0.8, 0.05, 0.05, metal);
-      for (let k = 0; k <= (l - 0.8) * 4; k++) m.boite(-l / 2 + 0.4 + k * 0.25, y + 0.53, 0.96, 0.025, 0.95, 0.025, metal);
-    }
-    for (let b = 0; b < baies; b++) {
-      const x = -l / 2 + (b + 0.5) * lb;
-      const hf = balcon ? 2.1 : 1.35;
-      const cy = y + (balcon ? 0.05 + hf / 2 : 1.55);
-      m.boite(x, cy, 0.02, 1.35, hf + 0.2, 0.08, clair);
-      const habitee = r() < 0.4;
-      m.eclat = habitee ? 13 : 0;
-      m.boite(x, cy, 0.05, 1.15, hf, 0.06, 0x2c3438);
-      m.eclat = 0;
-      if (r() < 0.6) {
-        for (const s of [-1, 1]) {
-          m.boite(x + s * 0.29, cy, 0.1, 0.55, hf, 0.05, volet);
-          for (let k = 0; k < 6; k++) m.boite(x + s * 0.29, cy - hf / 2 + ((k + 0.5) * hf) / 6, 0.13, 0.45, 0.04, 0.03, new THREE.Color(volet).multiplyScalar(0.65));
-        }
-      } else m.boite(x, cy, 0.09, 0.04, hf, 0.04, clair);
-      if (r() < 0.25) m.boite(x + 0.95, cy - 0.3, 0.22, 0.75, 0.55, 0.35, 0xd8d6cf, 0x9c948a);
-    }
-  }
+  for (let e = 0; e < s.etages; e++) etage(lots, l, baies, s.rdc + 0.25 + e * NIVEAU, s, r);
+}
 
-  // Toit : garde-corps, ou fers en attente d'un étage futur, et parfois une citerne.
-  m.boite(0, h + 0.3, -0.1, l, 0.6, 0.2, mur, sombre);
-  for (const s of [-1, 1]) m.boite((s * (l - 0.2)) / 2, h + 0.3, -p / 2, 0.2, 0.6, p, mur, sombre);
-  if (r() < 0.45) {
-    for (let k = 0; k <= baies; k++) {
-      const x = -l / 2 + 0.2 + (k * (l - 0.4)) / baies;
-      m.boite(x, h + 0.75, -0.3, 0.3, 1.5, 0.3, 0xa39c92);
-      for (const dx of [-0.09, 0.09]) for (const dz of [-0.09, 0.09]) m.boite(x + dx, h + 1.9, -0.3 + dz, 0.02, 0.9, 0.02, 0x7a4a34);
+function boutique(lots: Lots, x: number, lo: number, linteau: number, fond: number, r: () => number): void {
+  const m = lots.murs;
+  // L'intérieur s'éclaire à la tombée de la nuit.
+  m.eclat = 0.9;
+  m.boite(x, 0.04, -fond / 2, lo, 0.08, fond, 0x8a8178);
+  m.faces = 1;
+  m.boite(x, linteau / 2, -fond + 0.03, lo, linteau, 0.06, 0x4b4038);
+  m.faces = 5;
+  const dt = lots.details;
+  dt.matrice.copy(m.matrice);
+  dt.faces = 5;
+  dt.eclat = 0.9;
+  for (let e = 0; e < 3; e++) {
+    const y = 0.75 + e * 0.65;
+    dt.boite(x, y, -fond + 0.3, lo - 0.1, 0.05, 0.5, 0x6a4a30);
+    const n = Math.max(2, Math.floor(lo / 0.4));
+    for (let k = 0; k < n; k++) {
+      const hh = 0.18 + r() * 0.32;
+      dt.boite(x - lo / 2 + 0.2 + (k * (lo - 0.4)) / (n - 1), y + hh / 2, -fond + 0.32, 0.3, hh, 0.3, choisir(r, MARCHANDISES));
     }
   }
-  if (r() < 0.4) {
-    const x = (r() - 0.5) * (l - 3);
-    m.boite(x, h + 0.7, -2.5, 1.4, 1.4, 1.4, 0x9c948a);
-    m.ajouter(new THREE.CylinderGeometry(0.7, 0.75, 1.5, 16), translation(x, h + 2.15, -2.5), 0x26292b);
+  m.eclat = 0.45;
+  if (r() < 0.5) m.boite(x, 0.5, -0.35, lo * 0.7, 0.95, 0.4, choisir(r, [0x7a5232, 0x3f6d8a, 0xb0a490]), 0x5a4028);
+  m.eclat = 14;
+  m.boite(x, linteau - 0.08, -0.6, 0.9, 0.04, 0.07, 0xfff4dc);
+  m.eclat = 0;
+  lots.lueurs.matrice.copy(m.matrice);
+  lots.lueurs.ajouter(new THREE.PlaneGeometry(lo + 1.6, 3.6).rotateX(-Math.PI / 2), deplacer(x, 0.03, 1.5), 0xffffff);
+}
+
+function etage(lots: Lots, l: number, baies: number, y: number, s: Style, r: () => number): void {
+  const m = lots.murs;
+  const lb = l / baies;
+  m.boite(0, y - 0.1, 0.05, l, 0.16, 0.16, s.clair);
+  const genre = r();
+  if (genre < 0.18) {
+    // Claustras : parpaings ajourés, qui laissent passer l'air.
+    m.motif = 55;
+    m.boite(0, y + 1.5, 0.05, l - 0.5, 1.9, 0.12, s.clair);
+    m.motif = 0;
+    return;
+  }
+  const balcon = genre < 0.6 && l > 3.5;
+  if (balcon) {
+    m.boite(0, y, 0.5, l - 0.5, 0.14, 1, s.clair);
+    const metal = choisir(r, [0x3a3f42, 0xe6e2d6, s.volet]);
+    if (r() < 0.4) {
+      m.motif = r() < 0.5 ? 54 : 0;
+      m.boite(0, y + 0.52, 0.94, l - 0.5, 0.92, 0.1, s.mur, s.sombre);
+      m.motif = 0;
+    } else {
+      m.boite(0, y + 1, 0.96, l - 0.5, 0.05, 0.05, metal);
+      lots.grilles.matrice.copy(m.matrice);
+      lots.grilles.faces = 1;
+      lots.grilles.boite(0, y + 0.53, 0.955, l - 0.5, 0.94, 0.01, metal);
+    }
+    if (r() < 0.3) {
+      // Linge ou pagnes qui sèchent sur la rambarde.
+      for (let k = 0; k < 3; k++) m.boite(-l / 3 + r() * (l * 0.6), y + 0.68, 1.03, 0.7 + r() * 0.5, 0.72, 0.02, choisir(r, MARCHANDISES));
+    }
+  }
+  for (let b = 0; b < baies; b++) {
+    const x = -l / 2 + (b + 0.5) * lb;
+    const hf = balcon ? 2.1 : 1.35;
+    const cy = y + (balcon ? 0.05 + hf / 2 : 1.55);
+    const lf = Math.min(1.15, lb - 0.7);
+    m.faces = 4;
+    m.boite(x, cy, 0.02, lf + 0.2, hf + 0.2, 0.08, s.clair);
+    m.faces = 1;
+    m.eclat = r() < 0.4 ? 13 : 0;
+    m.boite(x, cy, 0.05, lf, hf, 0.06, 0x342f29);
+    m.eclat = 0;
+    if (r() < 0.6) {
+      m.motif = 11;
+      const ouvert = r() < 0.35;
+      for (const c of [-1, 1]) m.boite(x + c * (ouvert ? lf * 0.78 : lf * 0.25), cy, 0.1, lf * 0.48, hf, 0.05, s.volet);
+      m.motif = 0;
+    } else m.boite(x, cy, 0.09, 0.04, hf, 0.04, s.clair);
+    m.faces = 5;
+    if (r() < 0.25 && lb > 2.4) m.boite(x + lf * 0.95, cy - 0.3, 0.22, 0.75, 0.55, 0.35, 0xd8d6cf, 0x9c948a);
   }
 }
 
-export interface Batiments { groupe: THREE.Group; lueurs: THREE.MeshBasicMaterial }
+function toiture(lots: Lots, c: Point[], h: number, s: Style, aire: number, r: () => number): void {
+  const m = lots.murs;
+  m.matrice.identity();
+  const contour = c.map(([x, z]) => new THREE.Vector2(x, -z));
+  const g = new THREE.ShapeGeometry(new THREE.Shape(contour)).rotateX(-Math.PI / 2);
+  const petit = s.etages === 0 && aire < 70;
+  m.motif = petit ? 0 : 0;
+  m.ajouter(g, deplacer(0, h, 0), petit ? choisir(r, TOLES) : 0xa39c90);
+  const cx = c.reduce((t, p) => t + p[0], 0) / c.length, cz = c.reduce((t, p) => t + p[1], 0) / c.length;
+  if (petit || !dansPolygone(cx, cz, c)) return;
+  m.faces = 5;
+  if (r() < 0.35) {
+    // Fers en attente d'un étage futur.
+    c.forEach(([x, z]) => {
+      const px = x + (cx - x) * 0.06, pz = z + (cz - z) * 0.06;
+      m.boite(px, h + 0.6, pz, 0.3, 1.2, 0.3, 0xa39c92);
+      for (const d of [-0.08, 0.08]) m.boite(px + d, h + 1.6, pz + d, 0.02, 0.9, 0.02, 0x7a4a34);
+    });
+  }
+  if (r() < 0.45) {
+    m.boite(cx, h + 0.6, cz, 1.4, 1.2, 1.4, 0x9c948a);
+    m.ajouter(new THREE.CylinderGeometry(0.7, 0.75, 1.5, 12), deplacer(cx, h + 1.95, cz), 0x26292b);
+  }
+  if (r() < 0.4) {
+    const x = cx + (c[0]![0] - cx) * 0.5, z = cz + (c[0]![1] - cz) * 0.5;
+    m.boite(x, h + 0.6, z, 0.05, 1.2, 0.05, 0x777777);
+    m.ajouter(new THREE.SphereGeometry(0.5, 12, 4, 0, 6.3, 0, 0.9).rotateX(1.1), deplacer(x, h + 1.1, z + 0.3), 0xc9c9c4);
+  }
+}
 
-export function creerBatiments(): Batiments {
-  const lots: Lots = { murs: Array.from({ length: NB_ZONES }, () => new Lot()), enseignes: new Lot(), pieds: new Lot(), lueurs: new Lot(), suivante: 0 };
-  const poser = (x: number, z: number, angle: number, l: number, p: number, g: number) =>
-    batiment(lots, new THREE.Matrix4().makeRotationY(angle).setPosition(x, 0, z), l, p, g);
+/** Matrice qui place l'origine en (x, 0, z) et tourne +z vers la direction (nx, nz). */
+export const poseFacade = (x: number, z: number, nx: number, nz: number) =>
+  new THREE.Matrix4().makeRotationY(Math.atan2(nx, nz)).setPosition(x, 0, z);
 
-  for (const cote of [-1, 1]) {
-    const r = hasard(cote * 77 + 200);
-    const fin = 94;
-    let z = -fin;
-    let n = 0;
-    while (z < fin - 1) {
-      let l = 8 + r() * 5;
-      if (fin - z - l < 8) l = fin - z;
-      if (l > 15) l /= 2;
-      poser(cote * (RUE.demiLargeur + 0.35), z + l / 2, (-cote * Math.PI) / 2, l - 0.08, 9, 1000 * (cote + 2) + n++);
-      z += l;
+function batiment(lots: Lots, c: Point[], graine: number): void {
+  const r = hasard(graine);
+  let aire = 0;
+  c.forEach((a, i) => (aire += (a[0] * c[(i + 1) % c.length]![1] - c[(i + 1) % c.length]![0] * a[1]) / 2));
+  const mur = choisir(r, MURS);
+  const s: Style = {
+    mur, clair: new THREE.Color(mur).lerp(new THREE.Color(0xffffff), 0.45).getHex(), sombre: teinte(mur, 0.6).getHex(), volet: choisir(r, VOLETS),
+    etages: aire < 35 ? 0 : aire < 80 ? choisir(r, [0, 0, 1]) : choisir(r, [0, 1, 1, 2, 2, 3]),
+    rdc: aire < 80 ? 3.4 : 4.1,
+  };
+  const h = s.rdc + s.etages * NIVEAU;
+  const garde = s.etages > 0 || aire > 120 ? 0.6 : 0;
+  c.forEach((a, i) => {
+    const b = c[(i + 1) % c.length]!;
+    const dx = b[0] - a[0], dz = b[1] - a[1];
+    const l = Math.hypot(dx, dz);
+    const nx = dz / l, nz = -dx / l;
+    const surRue = [0.25, 0.5, 0.75].filter((t) => lireChamp(champLibre, a[0] + dx * t + nx * 1.3, a[1] + dz * t + nz * 1.3) > 0.4
+      && a[0] > ZONE.x0 && a[0] < ZONE.x1 && a[1] > ZONE.z0 && a[1] < ZONE.z1).length >= 2;
+    const m = lots.murs;
+    if (surRue && l > 3) {
+      // Une longue façade abrite plusieurs commerces voisins.
+      const n = Math.max(1, Math.round(l / 8.5));
+      for (let k = 0; k < n; k++) {
+        const t = (k + 0.5) / n;
+        m.matrice.copy(poseFacade(a[0] + dx * t, a[1] + dz * t, nx, nz));
+        devanture(lots, l / n, s, r);
+      }
+      m.matrice.copy(poseFacade(a[0] + dx / 2, a[1] + dz / 2, nx, nz));
+    } else {
+      m.matrice.copy(poseFacade(a[0] + dx / 2, a[1] + dz / 2, nx, nz));
+      m.faces = 1;
+      m.boite(0, h / 2, -0.05, l, h, 0.1, mur, s.sombre);
+      if (l > 3.5) for (let e = 0; e <= s.etages; e++) for (let k = 0; k < Math.floor(l / 3.5); k++) {
+        if (r() < 0.45) continue;
+        m.eclat = r() < 0.3 ? 11 : 0;
+        m.boite((k + 0.5) * 3.5 - (Math.floor(l / 3.5) * 3.5) / 2, 1.9 + e * NIVEAU, 0, 0.9, 1.1, 0.06, 0x342f29);
+        m.eclat = 0;
+      }
+    }
+    if (garde) {
+      m.faces = 6;
+      m.boite(0, h + garde / 2, -0.09, l, garde, 0.18, mur, s.sombre);
+    }
+  });
+  toiture(lots, c, h, s, aire, r);
+}
+
+/** Clôtures des cours : elles suivent exactement la limite de la zone roulable. */
+function clotures(lotEn: (x: number, z: number) => Lots): void {
+  const P = 2;
+  const murets = [0xd9cdb8, 0xc9b08a, 0xa9a295, 0xe0d6c2, 0xb98a6a];
+  for (let j = 0; j + P < NZ; j += P) for (let i = 0; i + P < NX; i += P) {
+    const k = j * NX + i;
+    const coins = [k, k + P, k + P * NX + P, k + P * NX];
+    const val = coins.map((q) => champLibre[q]!);
+    if (val.every((v) => v > 0) || val.every((v) => v <= 0) || coins.some((q) => champMurs[q]! < 0.7)) continue;
+    const x = ZONE.x0 + i * PAS_GRILLE, z = ZONE.z0 + j * PAS_GRILLE, c = P * PAS_GRILLE;
+    const sommets: Point[] = [[x, z], [x + c, z], [x + c, z + c], [x, z + c]];
+    const pts: Point[] = [];
+    for (let e = 0; e < 4; e++) {
+      const a = val[e]!, b = val[(e + 1) % 4]!;
+      if (a > 0 === b > 0) continue;
+      const t = a / (a - b), p = sommets[e]!, q = sommets[(e + 1) % 4]!;
+      pts.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+    }
+    if (pts.length !== 2) continue;
+    const [a, b] = pts as [Point, Point];
+    const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (l < 0.05) continue;
+    let nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l;
+    if (lireChamp(champLibre, mx + nx * 0.5, mz + nz * 0.5) < lireChamp(champLibre, mx - nx * 0.5, mz - nz * 0.5)) {
+      nx = -nx;
+      nz = -nz;
+    }
+    const m = lotEn(mx, mz).murs;
+    m.matrice.copy(poseFacade(mx, mz, nx, nz));
+    m.faces = 6;
+    const bout = Math.min(mx - ZONE.x0, ZONE.x1 - mx, mz - ZONE.z0, ZONE.z1 - mz) < 4.6;
+    if (bout) {
+      // Fin de la zone construite : barrière de chantier rayée.
+      const rouge = Math.floor(mx + mz) % 2 ? 0xc9321f : 0xf1ece0;
+      m.boite(0, 0.95, 0, l + 0.02, 0.28, 0.08, rouge);
+      m.boite(0, 0.45, 0, l + 0.02, 0.22, 0.08, rouge);
+    } else {
+      const teinteMur = murets[Math.abs(Math.floor(mx / 14) * 7 + Math.floor(mz / 14) * 3) % murets.length]!;
+      m.boite(0, 1.1, -0.1, l + 0.03, 2.2, 0.2, teinteMur, teinte(teinteMur, 0.65));
+      m.boite(0, 2.24, -0.1, l + 0.03, 0.08, 0.3, 0xb3aa9c);
     }
   }
-  for (const bout of [-1, 1]) {
-    for (let i = 0; i < 9; i++) {
-      // Angle compté depuis l'ouverture vers la rue.
-      const a = ((45 + i * 33.75) * Math.PI) / 180;
-      const d = PLACE.rayon + 0.5;
-      const x = Math.sin(a) * d;
-      const dz = -bout * Math.cos(a) * d;
-      poser(x, bout * PLACE.z + dz, Math.atan2(-x, -dz), 10.6, 8, 5000 + 100 * bout + i);
-    }
-  }
+}
 
-  const groupe = new THREE.Group();
-  const matMurs = materiauDecor({ map: textureEnduit() });
-  for (const lot of lots.murs) {
-    const murs = new THREE.Mesh(lot.geometrie(), matMurs);
-    murs.castShadow = murs.receiveShadow = true;
-    groupe.add(murs);
+export function creerBatiments(troncons: Troncons): THREE.MeshBasicMaterial {
+  const lots = new Map<string, Lots>();
+  const lotEn = (x: number, z: number): Lots => {
+    const k = cleTroncon(x, z);
+    let l = lots.get(k);
+    if (!l) lots.set(k, (l = { murs: new Lot(), details: new Lot(), grilles: new Lot(), enseignes: new Lot(), lueurs: new Lot() }));
+    return l;
+  };
+  BATIMENTS.forEach(({ c, nom }, i) => {
+    const l = lotEn(c.reduce((t, p) => t + p[0], 0) / c.length, c.reduce((t, p) => t + p[1], 0) / c.length);
+    if (nom === 'Grand Marché') grandMarche(l, c);
+    else if (nom?.startsWith('Cathédrale')) cathedrale(l);
+    else batiment(l, c, 9000 + i);
+  });
+  clotures(lotEn);
+
+  const murs = materiauDecor({ map: textureEnduit() });
+  const enseignes = materiauDecor({ map: textureEnseignes() });
+  const grilles = materiauGrille();
+  const lueurs = new THREE.MeshBasicMaterial({ map: textureLueur(), color: 0xffa95a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -16 });
+  for (const [k, l] of lots) for (const [nom, mat] of [['murs', murs], ['details', murs], ['enseignes', enseignes], ['grilles', grilles], ['lueurs', lueurs]] as const) {
+    if (l[nom].vide) continue;
+    const mesh = new THREE.Mesh(l[nom].geometrie(), mat);
+    if (nom === 'murs') ombres(mesh);
+    if (nom === 'enseignes') mesh.receiveShadow = true;
+    if (nom === 'grilles') mesh.renderOrder = 9;
+    if (nom === 'lueurs') mesh.renderOrder = 7;
+    if (nom === 'details') mesh.receiveShadow = true;
+    troncons.ajouter(k, mesh, 0, nom === 'details' ? 55 : nom === 'grilles' ? 110 : Infinity);
   }
-  const enseignes = new THREE.Mesh(lots.enseignes.geometrie(), materiauDecor({ map: textureEnseignes() }));
-  enseignes.receiveShadow = true;
-  const pieds = new THREE.Mesh(
-    lots.pieds.geometrie(),
-    new THREE.MeshBasicMaterial({ map: texturePiedMur(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }),
-  );
-  pieds.renderOrder = 5;
-  // Lumière des boutiques sur le trottoir ; son opacité suit la nuit.
-  const matLueurs = new THREE.MeshBasicMaterial({ map: textureLueur(), color: 0xffa95a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -16 });
-  const lueurs = new THREE.Mesh(lots.lueurs.geometrie(), matLueurs);
-  lueurs.renderOrder = 7;
-  groupe.add(enseignes, pieds, lueurs);
-  return { groupe, lueurs: matLueurs };
+  return lueurs;
 }
