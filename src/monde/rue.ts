@@ -4,10 +4,13 @@ import { hasard, Lot } from '../outils';
 import { TETES } from './ambiance';
 import { creerBatiments } from './batiments';
 import { creerDecor } from './decor';
-import { materiauCouche, materiauDecor, materiauSol } from './materiaux';
-import { ARBRES, champLibre, champMurs, DOS_D_ANE, lireChamp, POTEAUX, RALENTISSEURS, TROUS, ZONE } from './plan';
+import { CarteSol, materiauCouche, materiauDecor, materiauSol } from './materiaux';
+import { creerLointain } from './lointain';
+import { creerMer } from './mer';
+import { creerObjets } from './objets';
+import { ARBRES, distanceMurs, distancePlage, DOS_D_ANE, margeFacades, POTEAUX, RALENTISSEURS, RUES, surRue, TROUS } from './plan';
 import { textureFeuillage, textureTrou } from './textures';
-import { ombres, Troncons } from './troncons';
+import { COTE, ombres, parMorceau, Troncons } from './troncons';
 
 function plan(l: number, p: number, x: number, y: number, z: number, materiau: THREE.Material): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(l, p).rotateX(-Math.PI / 2), materiau);
@@ -22,9 +25,9 @@ function couche(ordre: number, options: THREE.MeshLambertMaterialParameters): TH
 }
 const decalage = (ordre: number) => ({ polygonOffset: true, polygonOffsetFactor: -ordre, polygonOffsetUnits: -2 * ordre });
 
-function creerSol(eau: THREE.Material, troncons: Troncons): THREE.Group {
+function creerSol(eau: THREE.Material, troncons: Troncons, carte: CarteSol): THREE.Group {
   const g = new THREE.Group();
-  g.add(plan(1000, 1000, 160, 0, -20, materiauSol()));
+  g.add(plan(3000, 3000, 0, 0, 0, materiauSol(carte)));
 
   // Trous, et l'eau qui les remplit après la pluie.
   const matTrou = couche(5, { map: textureTrou(), color: 0x9c948c, opacity: 0.9, transparent: true, depthWrite: false });
@@ -54,7 +57,7 @@ function creerSol(eau: THREE.Material, troncons: Troncons): THREE.Group {
   return g;
 }
 
-function creerPoteaux(troncons: Troncons): THREE.LineSegments {
+function creerPoteaux(troncons: Troncons): void {
   const lot = new Lot();
   lot.ajouter(new THREE.CylinderGeometry(0.1, 0.16, 8.4, 10), new THREE.Matrix4().makeTranslation(0, 4.2, 0), 0x8d8478, 0x7a624a);
   lot.boite(0, 7.7, 0, 0.1, 0.1, 1.5, 0x5a4a3a);
@@ -69,31 +72,76 @@ function creerPoteaux(troncons: Troncons): THREE.LineSegments {
   troncons.instances(POTEAUX, lot.geometrie(), materiauDecor(), (p) => new THREE.Matrix4().makeRotationY(p.angle - Math.PI / 2).setPosition(p.x, 0, p.z), (m) => (m.castShadow = true));
 
   // Fils électriques : chaînettes entre poteaux d'une même rue, et branchements vers les façades.
-  const pts: number[] = [];
-  const fil = (a: THREE.Vector3, b: THREE.Vector3, fleche: number) => {
-    const n = 9;
-    const en = (t: number) => [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - fleche * 4 * t * (1 - t), a.z + (b.z - a.z) * t] as const;
-    for (let i = 0; i < n; i++) pts.push(...en(i / n), ...en((i + 1) / n));
-  };
-  const r = hasard(91);
-  POTEAUX.forEach((p, i) => {
-    const fx = Math.sin(p.angle), fz = Math.cos(p.angle);
-    const s = POTEAUX[i + 1];
-    if (s && s.rue === p.rue && Math.hypot(s.x - p.x, s.z - p.z) < 60) for (const [k, d] of [-0.65, -0.25, 0.25, 0.65].entries()) {
-      fil(new THREE.Vector3(p.x + fx * d, 7.9, p.z + fz * d), new THREE.Vector3(s.x + fx * d, 7.9, s.z + fz * d), 0.5 + 0.14 * k);
-    }
-    for (let k = 0; k < 6; k++) {
-      // On avance dans une direction au hasard jusqu'à toucher une façade.
-      const a = r() * 2 * Math.PI, dx = Math.sin(a), dz = Math.cos(a);
-      for (let d = 2; d < 22; d += 0.5) {
-        if (lireChamp(champMurs, p.x + dx * d, p.z + dz * d) > 0.1) continue;
-        fil(new THREE.Vector3(p.x, 7.1, p.z), new THREE.Vector3(p.x + dx * d, 3.9 + r() * 1.6, p.z + dz * d), 0.2 + d * 0.035);
-        break;
+  const matFil = new THREE.LineBasicMaterial({ color: 0x2b2622 });
+  const parCle = parMorceau(POTEAUX.map((p, i) => ({ ...p, i })));
+  troncons.fabriquer((morceau) => {
+    const pts: number[] = [];
+    const fil = (a: THREE.Vector3, b: THREE.Vector3, fleche: number) => {
+      const n = 9;
+      const en = (t: number) => [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - fleche * 4 * t * (1 - t), a.z + (b.z - a.z) * t] as const;
+      for (let i = 0; i < n; i++) pts.push(...en(i / n), ...en((i + 1) / n));
+    };
+    for (const p of parCle.get(morceau.cle) ?? []) {
+      const r = hasard(91 + p.i);
+      const fx = Math.sin(p.angle), fz = Math.cos(p.angle);
+      const s = POTEAUX[p.i + 1];
+      if (s && s.rue === p.rue && Math.hypot(s.x - p.x, s.z - p.z) < 60) for (const [k, d] of [-0.65, -0.25, 0.25, 0.65].entries()) {
+        fil(new THREE.Vector3(p.x + fx * d, 7.9, p.z + fz * d), new THREE.Vector3(s.x + fx * d, 7.9, s.z + fz * d), 0.5 + 0.14 * k);
+      }
+      for (let k = 0; k < 6; k++) {
+        // On avance dans une direction au hasard jusqu'à toucher une façade.
+        const a = r() * 2 * Math.PI, dx = Math.sin(a), dz = Math.cos(a);
+        for (let d = 2; d < 22; d += 0.5) {
+          if (distanceMurs(p.x + dx * d, p.z + dz * d) > 0.1) continue;
+          fil(new THREE.Vector3(p.x, 7.1, p.z), new THREE.Vector3(p.x + dx * d, 3.4 + r() * 1.6, p.z + dz * d), 0.2 + d * 0.035);
+          break;
+        }
       }
     }
+    if (!pts.length) return;
+    morceau.ajouter(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)), matFil), 0, 130);
   });
-  const lignes = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-  return new THREE.LineSegments(lignes, new THREE.LineBasicMaterial({ color: 0x2b2622 }));
+}
+
+/** Bordures du boulevard, peintes en rouge et blanc par endroits, comme sur une photo du bord de mer. */
+function creerBordures(troncons: Troncons): void {
+  const blocs: { x: number; z: number; angle: number }[] = [];
+  for (const rue of RUES) if (rue.demi >= 4.6) for (const cote of [-1, 1]) for (let d = 1; ; d += 2) {
+    const s = surRue(rue, d);
+    if (!s) break;
+    const e = rue.demi + 0.05, x = s.x - s.dz * cote * e, z = s.z + s.dx * cote * e;
+    // Pas de bordure en travers d'une autre rue.
+    if (RUES.some((q) => q !== rue && q.p.some((_, k) => {
+      if (!k) return false;
+      const [ax, az] = q.p[k - 1]!, [bx, bz] = q.p[k]!, l2 = (bx - ax) ** 2 + (bz - az) ** 2;
+      const t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l2));
+      return Math.hypot(x - ax - t * (bx - ax), z - az - t * (bz - az)) < q.demi - 0.3;
+    }))) continue;
+    blocs.push({ x, z, angle: Math.atan2(s.dx, s.dz) });
+  }
+  const lot = new Lot();
+  lot.boite(0, 0.06, 0, 0.24, 0.13, 2.02, 0xc4bcae, 0x8f867a);
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  troncons.instances(blocs, lot.geometrie(), mat, (b) => new THREE.Matrix4().makeRotationY(b.angle).setPosition(b.x, 0, b.z), (m, ici) => {
+    m.receiveShadow = true;
+    ici.forEach((b, i) => m.setColorAt(i, new THREE.Color(Math.sin(b.x * 0.05) > 0.55 ? (blocs.indexOf(b) % 2 ? 0xc0392b : 0xffffff) : 0xe8e2d6)));
+  }, 0, 120);
+}
+
+/** Arbres et cocotiers au hasard dans les cours, loin des murs et hors de la zone roulable. */
+interface Plante { x: number; z: number; taille: number }
+function cours(x0: number, z0: number): { manguiers: Plante[]; cocotiers: Plante[] } {
+  const r = hasard(Math.floor(x0 * 7 + z0 * 13) + 50000);
+  const manguiers: Plante[] = [], cocotiers: Plante[] = [];
+  for (let i = 0; i < 34; i++) {
+    const p = { x: x0 + r() * COTE, z: z0 + r() * COTE, taille: 0.62 + r() * 0.5 };
+    if (margeFacades(p.x, p.z) > -1.5 || distancePlage(p.x, p.z) > -4) continue;
+    const mur = distanceMurs(p.x, p.z);
+    if ([...manguiers, ...cocotiers].some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 8)) continue;
+    if (mur > 4.5) manguiers.push(p);
+    else if (mur > 2) cocotiers.push(p);
+  }
+  return { manguiers, cocotiers };
 }
 
 function creerArbres(troncons: Troncons): void {
@@ -136,25 +184,30 @@ function creerArbres(troncons: Troncons): void {
   }
   const matBois = new THREE.MeshLambertMaterial({ vertexColors: true });
   const matFeuilles = new THREE.MeshLambertMaterial({ map: textureFeuillage(), vertexColors: true, alphaTest: 0.45, side: THREE.DoubleSide });
-  const pose = (a: { x: number; z: number; taille: number }) =>
-    new THREE.Matrix4().makeRotationY(a.x * 3).scale(new THREE.Vector3(a.taille, a.taille, a.taille)).setPosition(a.x, 0, a.z);
   // Pied chaulé, comme on en voit sur les arbres de rue.
   bois.ajouter(new THREE.CylinderGeometry(0.52, 0.58, 0.9, 12), new THREE.Matrix4().makeTranslation(0, 0.45, 0), 0xe9e3d4);
-  // Aux arbres de la rue s'ajoutent ceux des cours, qui dépassent des clôtures.
-  const tous = [...ARBRES, ...cours(9, 5, 211).slice(0, 60).map((c, i) => ({ ...c, taille: 0.7 + (i % 5) * 0.1 }))];
-  troncons.instances(tous, bois.geometrie(), matBois, pose, ombres);
-  troncons.instances(tous, geo, matFeuilles, pose, ombres);
+  planter(troncons, 'manguier', (c) => c.manguiers, [[bois.geometrie(), matBois], [geo, matFeuilles]]);
 }
 
-/** Points au hasard dans les cours, loin des murs et hors de la zone roulable. */
-function cours(ecart: number, recul: number, graine: number): { x: number; z: number }[] {
-  const r = hasard(graine);
-  const pts: { x: number; z: number }[] = [];
-  for (let i = 0; i < 6000; i++) {
-    const x = ZONE.x0 + r() * (ZONE.x1 - ZONE.x0), z = ZONE.z0 + r() * (ZONE.z1 - ZONE.z0);
-    if (lireChamp(champLibre, x, z) < -1.5 && lireChamp(champMurs, x, z) > recul && pts.every((p) => Math.hypot(p.x - x, p.z - z) > ecart)) pts.push({ x, z });
-  }
-  return pts;
+/** Plante les arbres du plan et ceux des cours ; chacun a sa taille, sa forme et sa nuance de vert. */
+function planter(troncons: Troncons, sorte: 'manguier' | 'cocotier', desCours: (c: ReturnType<typeof cours>) => Plante[], pieces: [THREE.BufferGeometry, THREE.Material][]): void {
+  const parCle = parMorceau(ARBRES.filter((a) => a.sorte === sorte));
+  troncons.fabriquer((morceau) => {
+    const ici: Plante[] = [...(parCle.get(morceau.cle) ?? []), ...desCours(cours(morceau.x0, morceau.z0))];
+    if (!ici.length) return;
+    pieces.forEach(([forme, mat], k) => {
+      const m = new THREE.InstancedMesh(forme, mat, ici.length);
+      ici.forEach((a, i) => {
+        const r = hasard(Math.floor(a.x * 41 + a.z * 73) + 80000);
+        const large = a.taille * (0.88 + r() * 0.3);
+        m.setMatrixAt(i, new THREE.Matrix4().makeRotationY(r() * 6.28).scale(new THREE.Vector3(large, a.taille * (0.85 + r() * 0.35), large)).setPosition(a.x, 0, a.z));
+        if (k || sorte === 'cocotier') m.setColorAt(i, new THREE.Color().setHSL(0.13 + r() * 0.1, 0.3 + r() * 0.3, 0.6 + r() * 0.16));
+      });
+      m.computeBoundingSphere();
+      ombres(m);
+      morceau.ajouter(m, 0, Infinity, false);
+    });
+  });
 }
 
 /** Cocotiers derrière les façades, qui dépassent des toits. */
@@ -178,22 +231,24 @@ function creerCocotiers(troncons: Troncons): void {
     const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, k * 2.4, 0.5 - (k / 17) * 0.75, 'YXZ')).setPosition(tete);
     lot.ajouter(palme, m, new THREE.Color(0x5f8a34).multiplyScalar(0.75 + (k % 4) * 0.13));
   }
-  const r = hasard(111);
-  troncons.instances(cours(8, 2.2, 223).slice(0, 55), lot.geometrie(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), (c) => {
-    const e = 0.8 + r() * 0.4;
-    return new THREE.Matrix4().makeRotationY(r() * 6.3).scale(new THREE.Vector3(e, e, e)).setPosition(c.x, 0, c.z);
-  });
+  planter(troncons, 'cocotier', (c) => c.cocotiers, [[lot.geometrie(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })]]);
 }
 
 export interface Monde { lueurs: THREE.MeshBasicMaterial; eau: THREE.MeshStandardMaterial; troncons: Troncons }
 
-export function creerMonde(scene: THREE.Scene): Monde {
+export function creerMonde(scene: THREE.Scene, rendu: THREE.WebGLRenderer): Monde {
   const troncons = new Troncons();
+  const carte = new CarteSol(rendu);
   const eau = new THREE.MeshStandardMaterial({ color: 0x2a211a, roughness: 0.04, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 });
+  // L'ordre compte : le sol d'abord, puis les murs, puis ce qui les habille.
+  troncons.fabriquer(carte.fabrique);
   const lueurs = creerBatiments(troncons);
   creerArbres(troncons);
   creerCocotiers(troncons);
   creerDecor(troncons);
-  scene.add(creerSol(eau, troncons), creerPoteaux(troncons), troncons.racine);
+  creerObjets(troncons);
+  creerPoteaux(troncons);
+  creerBordures(troncons);
+  scene.add(creerSol(eau, troncons, carte), creerMer(), ...creerLointain(troncons), troncons.racine);
   return { lueurs, eau, troncons };
 }

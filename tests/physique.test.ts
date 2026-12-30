@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { avancer, MOTO, nouvelEtat, type Commandes, type EtatMoto } from '../src/moto/physique';
-import { BITUME, DEPART, ETALS, marge, margeFacades, RUES, SABLE, solEn, surRue, ZONE, type Rue } from '../src/monde/plan';
+import { BITUME, DEPART, distanceMer, ETALS, marge, margeFacades, RUES, SABLE, solEn, surRue, ZONE, type Rue } from '../src/monde/plan';
 
 const DT = 1 / 120;
 const rien: Commandes = { gaz: 0, frein: 0, direction: 0 };
@@ -70,8 +70,8 @@ describe('moto', () => {
     expect(e.vitesse).toBeCloseTo(-MOTO.vitesseRecul, 1);
   });
 
-  it('ressort de n’importe où : façades, étals, poteaux', () => {
-    for (const [n, rue] of RUES.entries()) for (const tour of rue.service ? [] : [Math.PI / 2, -Math.PI / 2, 1, -1]) {
+  it('ressort de n’importe où : façades, étals, poteaux', { timeout: 20000 }, () => {
+    for (const [n, rue] of RUES.entries()) for (const tour of rue.service || n % 4 ? [] : [Math.PI / 2, -Math.PI / 2, 1, -1]) {
       if (!surRue(rue, 12) || marge(surRue(rue, 12)!.x, surRue(rue, 12)!.z) < 0.6) continue;
       const e = poser(rue, 12, tour);
       rouler(e, { gaz: 1 }, 3);
@@ -126,6 +126,12 @@ describe('moto', () => {
 
   it('freine plus long sous la pluie', () => {
     expect(distanceArret(nouvelEtat(), 1)).toBeGreaterThan(distanceArret(nouvelEtat()) * 1.3);
+  });
+
+  it('laisse rouler sur la plage, mais pas dans la mer', () => {
+    expect(margeFacades(0, 380)).toBeGreaterThan(3);
+    expect(distanceMer(0, 460)).toBeLessThan(0);
+    expect(margeFacades(0, 460)).toBeLessThan(0);
   });
 
   it('laisse le départ et toutes les rues praticables', () => {

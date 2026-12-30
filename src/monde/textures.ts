@@ -107,84 +107,213 @@ export function textureTrou(): THREE.CanvasTexture {
 
 /** Enduit de façade : presque blanc, multiplié par la couleur de chaque mur. */
 export function textureEnduit(): THREE.CanvasTexture {
-  return toile(512, 512, (c) => {
+  return toile(1024, 1024, (c) => {
     const r = hasard(51);
     c.fillStyle = '#f1eee8';
-    c.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 40; i++) tache(c, 512, r() * 512, r() * 512, 25 + r() * 80, 'rgba(120,100,80,.1)');
-    for (let i = 0; i < 70; i++) {
-      const x = r() * 512, y = r() * 300, h = 40 + r() * 170;
-      const g = c.createLinearGradient(0, y, 0, y + h);
-      g.addColorStop(0, 'rgba(70,58,46,.16)');
-      g.addColorStop(1, 'rgba(70,58,46,0)');
-      c.fillStyle = g;
-      c.fillRect(x, y, 2 + r() * 9, h);
+    c.fillRect(0, 0, 1024, 1024);
+    for (let i = 0; i < 90; i++) tache(c, 1024, r() * 1024, r() * 1024, 20 + r() * 110, choisir(r, ['rgba(120,100,80,.07)', 'rgba(255,252,244,.16)', 'rgba(140,125,110,.06)']));
+    // Fines coulures laissées par la pluie, aux bords fondus.
+    for (let i = 0; i < 150; i++) {
+      const x = r() * 1000 + 12, y = r() * 700, h = 50 + r() * 260, l = 1 + r() * 5;
+      for (const [k, a] of [[2.4, 0.025], [1.4, 0.04], [0.6, 0.05]] as const) {
+        const g = c.createLinearGradient(0, y, 0, y + h);
+        g.addColorStop(0, `rgba(74,62,50,0)`);
+        g.addColorStop(0.12, `rgba(74,62,50,${a})`);
+        g.addColorStop(1, 'rgba(74,62,50,0)');
+        c.fillStyle = g;
+        c.fillRect(x - l * k, y, 2 * l * k, h);
+      }
     }
-    grain(c, 512, 512, 14, 6);
+    // Éclats de peinture et fissures.
+    for (let i = 0; i < 46; i++) {
+      c.fillStyle = choisir(r, ['rgba(120,112,102,.35)', 'rgba(150,120,92,.28)']);
+      const x = r() * 1024, y = r() * 1024;
+      c.beginPath();
+      for (let k = 0; k < 7; k++) c.lineTo(x + Math.cos(k * 0.9) * (2 + r() * 9), y + Math.sin(k * 0.9) * (2 + r() * 7));
+      c.fill();
+    }
+    c.strokeStyle = 'rgba(70,60,50,.3)';
+    for (let i = 0; i < 9; i++) {
+      let x = r() * 1024, y = r() * 1024;
+      c.lineWidth = 0.7 + r() * 0.8;
+      c.beginPath();
+      c.moveTo(x, y);
+      for (let k = 0; k < 10; k++) c.lineTo((x += (r() - 0.5) * 26), (y += r() * 24));
+      c.stroke();
+    }
+    grain(c, 1024, 1024, 16, 6);
   }, true);
 }
 
 /** Enseignes inventées, dans l'esprit des enseignes peintes à la main. La première est réservée au marché. */
-const ENSEIGNES: [string, string, string, string][] = [
-  ['Grand Marché de Lomé', 'Adawlato', '#0f6b4a', '#ffd640'],
-  ['Quincaillerie La Grâce', 'Fer · Ciment · Peinture', '#f4c534', '#8c1d18'],
-  ['Akofa Couture', 'Dames & Messieurs', '#1f6f5c', '#fff3d6'],
-  ['Coiffure Dieu Merci', 'Tresses · Mèches · Soins', '#d8437a', '#fffbe9'],
-  ['Chez Tanti Afi', 'Ici bon riz, pâte, sauce', '#c9321f', '#ffe45c'],
-  ['Boutique Espoir', 'Alimentation générale', '#1d4f9e', '#ffffff'],
-  ['Mécanique Moto Kossi', 'Vulcanisation · Vidange', '#f2f0e6', '#b3261e'],
-  ['Pagnes Élégance', 'Gros et détail', '#6b2a7a', '#ffd95a'],
-  ['Télé Service Mawuli', 'Réparation · Accessoires', '#12805c', '#fff16b'],
-  ['Pharma Santé Plus', 'Dépôt et conseils', '#ffffff', '#0b7a3b'],
-  ['Menuiserie Le Rabot', 'Lits · Portes · Salons', '#8a5a2b', '#fff0cf'],
-  ['Cafétéria du Carrefour', 'Café · Omelette · Spaghetti', '#ef7d1a', '#2b1408'],
-  ['Studio Photo Lumière', 'Identité · Mariage · Baptême', '#223a70', '#ffd23f'],
-  ['Wax & Bazin Chez Dédé', 'Tissus de fête', '#f0a51e', '#4a1552'],
-  ['Mèches Belle Reine', 'Perruques · Cosmétiques', '#2a1a2e', '#ff9ec4'],
-  ['Chaussures Le Pas Sûr', 'Homme · Femme · Enfant', '#e9e2d0', '#1d3f73'],
-  ['Alimentation La Paix', 'Boissons fraîches', '#c3281c', '#ffffff'],
-  ['Sacs et Valises Yao', 'Voyage · École', '#2c7a8c', '#fff5d8'],
-  ['Friperie Bon Choix', 'Arrivage chaque semaine', '#fff7e0', '#c04a12'],
-  ['Électro Vision', 'Ventilateurs · Radios · Lampes', '#142b52', '#7fe0ff'],
-  ['Bijouterie Sika', 'Or · Argent · Perles', '#5a1616', '#f6cf6a'],
-  ['Ustensiles Maman Ama', 'Marmites · Bassines · Plats', '#6fae3a', '#17320c'],
-  ['Librairie du Savoir', 'Cahiers · Livres · Photocopie', '#fbe36a', '#1c4a2c'],
-  ['Restaurant Le Baobab', 'Fufu · Akoumé · Poisson braisé', '#3b2415', '#ffc46b'],
+const ENSEIGNES: [string, string][] = [
+  ['Grand Marché de Lomé', 'Adawlato'], ['Quincaillerie La Grâce', 'Fer · Ciment · Peinture'], ['Akofa Couture', 'Dames & Messieurs'],
+  ['Coiffure Dieu Merci', 'Tresses · Mèches · Soins'], ['Chez Tanti Afi', 'Ici bon riz, pâte, sauce'], ['Boutique Espoir', 'Alimentation générale'],
+  ['Mécanique Moto Kossi', 'Vulcanisation · Vidange'], ['Pagnes Élégance', 'Gros et détail'], ['Télé Service Mawuli', 'Réparation · Accessoires'],
+  ['Pharma Santé Plus', 'Dépôt et conseils'], ['Menuiserie Le Rabot', 'Lits · Portes · Salons'], ['Cafétéria du Carrefour', 'Café · Omelette · Spaghetti'],
+  ['Studio Photo Lumière', 'Identité · Mariage · Baptême'], ['Wax & Bazin Chez Dédé', 'Tissus de fête'], ['Mèches Belle Reine', 'Perruques · Cosmétiques'],
+  ['Chaussures Le Pas Sûr', 'Homme · Femme · Enfant'], ['Alimentation La Paix', 'Boissons fraîches'], ['Sacs et Valises Yao', 'Voyage · École'],
+  ['Friperie Bon Choix', 'Arrivage chaque semaine'], ['Électro Vision', 'Ventilateurs · Radios · Lampes'], ['Bijouterie Sika', 'Or · Argent · Perles'],
+  ['Ustensiles Maman Ama', 'Marmites · Bassines · Plats'], ['Librairie du Savoir', 'Cahiers · Livres · Photocopie'], ['Restaurant Le Baobab', 'Fufu · Akoumé · Poisson braisé'],
+  ['Pressing Net & Blanc', 'Lavage · Repassage'], ['Cyber Horizon', 'Internet · Impression · Saisie'], ['Vitrerie Clair Jour', 'Miroirs · Alu · Cadres'],
+  ['Plomberie Eau Vive', 'Tuyaux · Robinets · WC'], ['Bar Le Repos', 'Bien frais, bien servi'], ['Soudure Le Forgeron', 'Portails · Grilles · Antivols'],
+  ['Auto-École La Prudence', 'Code et conduite'], ['Cordonnerie Koffi', 'Réparation minute'], ['Boulangerie Bon Matin', 'Pain chaud · Gâteaux'],
+  ['Pièces Autos Sans Souci', 'Neuf et occasion'], ['Tapisserie Royale', 'Rideaux · Fauteuils'], ['Dépôt Ciment Le Roc', 'Livraison rapide'],
+  ['Salon Chez Afi Star', 'Manucure · Coiffure · Maquillage'], ['Horlogerie Le Temps', 'Montres · Piles · Bracelets'], ['Poissonnerie La Marée', 'Frais · Fumé · Congelé'],
+  ['Maison du Matelas', 'Mousse et ressorts'], ['Optique Bon Œil', 'Lunettes · Verres'], ['Imprimerie du Golfe', 'Cartes · Affiches · Tampons'],
+  ['Moulin Miawoé', 'Maïs · Piment · Manioc'], ['Atelier Froid Polaire', 'Frigos · Climatiseurs'], ['Peinture Arc-en-Ciel', 'Bâtiment et auto'],
+  ['Buvette La Détente', 'Grillades le soir'], ['Tôles et Pointes Edem', 'Toiture · Charpente'], ['Cosmétiques Beauté Noire', 'Savons · Laits · Parfums'],
 ];
 export const NB_ENSEIGNES = ENSEIGNES.length;
-const RANGS = NB_ENSEIGNES / 2;
+const DUOS: [string, string][] = [
+  ['#0f6b4a', '#ffd640'], ['#f4c534', '#8c1d18'], ['#1f6f5c', '#fff3d6'], ['#d8437a', '#fffbe9'], ['#c9321f', '#ffe45c'], ['#1d4f9e', '#ffffff'], ['#f2f0e6', '#b3261e'],
+  ['#6b2a7a', '#ffd95a'], ['#ffffff', '#0b7a3b'], ['#8a5a2b', '#fff0cf'], ['#ef7d1a', '#2b1408'], ['#223a70', '#ffd23f'], ['#2a1a2e', '#ff9ec4'], ['#e9e2d0', '#1d3f73'],
+  ['#2c7a8c', '#fff5d8'], ['#fff7e0', '#c04a12'], ['#142b52', '#7fe0ff'], ['#5a1616', '#f6cf6a'], ['#6fae3a', '#17320c'], ['#fbe36a', '#1c4a2c'], ['#3b2415', '#ffc46b'],
+];
+/** Petits panneaux carrés : chevalets, affiches de mur, enseignes en drapeau. Textes et marques inventés. */
+const PANNEAUX: [string, string, string, string, string][] = [
+  ['ESSENCE', 'ici', 'goutte', '#fff4d6', '#b3261e'], ['CRÉDIT', 'recharge · transfert', 'telephone', '#ffd21f', '#123a7a'], ['COIFFURE', 'hommes', 'tete', '#8fd0ea', '#1a2338'],
+  ['EAU FRAÎCHE', 'sachets · glace', 'goutte', '#1f78c8', '#ffffff'], ['PHOTOCOPIE', 'plastification', 'feuille', '#ffffff', '#b3261e'], ['VULCA', 'gonflage pneus', 'roue', '#f2f0e6', '#1c1c1c'],
+  ['RIZ', 'pâte · haricots', 'assiette', '#f6d9a0', '#7a2114'], ['COUTURE', 'retouches', 'ciseaux', '#f7c6d9', '#5b1a4a'],
+  ['MIAWOÉ CASH', 'dépôt · retrait', 'telephone', '#0d8a4f', '#ffffff'], ['À LOUER', 'chambre · boutique', 'maison', '#ffffff', '#1d4f9e'], ['CAFÉ', 'pain · omelette', 'tasse', '#5a2f1a', '#ffe6bd'],
+  ['LAVAGE', 'motos · autos', 'roue', '#2a9fc9', '#ffffff'], ['SOLEIL COLA', 'bien glacé !', 'bouteille', '#d6231c', '#ffffff'], ['TAILLEUR', 'chemises · pagnes', 'ciseaux', '#fbe36a', '#1c4a2c'],
+  ['BIÈRE LAGUNE', 'la fraîcheur', 'bouteille', '#0f4f3a', '#ffd640'], ['RADIO GOLFE FM', '98.8', 'onde', '#2b1b5a', '#ffb43a'],
+];
+export const NB_PANNEAUX = PANNEAUX.length;
+const COLS = 3, RANGS = NB_ENSEIGNES / COLS, PART = 0.75;
 
-/** Cadre un panneau sur l'enseigne `i` de la planche, rangée sur deux colonnes. */
+/** Cadre un panneau long sur l'enseigne `i` de la planche. */
 export function uvEnseigne(uv: THREE.BufferAttribute, i: number): void {
-  for (let k = 0; k < uv.count; k++) uv.setXY(k, ((i % 2) + uv.getX(k)) / 2, 1 - (Math.floor(i / 2) + 1 - uv.getY(k)) / RANGS);
+  for (let k = 0; k < uv.count; k++) uv.setXY(k, ((i % COLS) + uv.getX(k)) / COLS, 1 - ((Math.floor(i / COLS) + 1 - uv.getY(k)) / RANGS) * PART);
+}
+/** Cadre un carré sur le petit panneau `i`, rangés sur huit colonnes en bas de la planche. */
+export function uvPanneau(uv: THREE.BufferAttribute, i: number): void {
+  for (let k = 0; k < uv.count; k++) uv.setXY(k, ((i % 8) + uv.getX(k)) / 8, (1 - PART) * (1 - (Math.floor(i / 8) + 1 - uv.getY(k)) / 2));
+}
+
+function dessin(c: CanvasRenderingContext2D, nom: string, x: number, y: number, t: number): void {
+  c.save();
+  c.translate(x, y);
+  c.scale(t / 100, t / 100);
+  c.lineWidth = 11;
+  c.lineCap = 'round';
+  c.strokeStyle = c.fillStyle;
+  const rond = (a: number, b: number, r: number, plein = false) => {
+    c.beginPath();
+    c.arc(a, b, r, 0, 7);
+    if (plein) c.fill();
+    else c.stroke();
+  };
+  const trait = (...p: number[]) => {
+    c.beginPath();
+    for (let i = 0; i < p.length; i += 2) c.lineTo(p[i]!, p[i + 1]!);
+    c.stroke();
+  };
+  if (nom === 'roue') { rond(0, 0, 42); rond(0, 0, 15); for (let a = 0; a < 6; a++) trait(Math.cos(a) * 15, Math.sin(a) * 15, Math.cos(a) * 40, Math.sin(a) * 40); }
+  else if (nom === 'telephone') { c.fillRect(-26, -48, 52, 96); c.globalAlpha = 0.35; c.fillStyle = '#fff'; c.fillRect(-20, -36, 40, 62); }
+  else if (nom === 'goutte') { c.beginPath(); c.moveTo(0, -50); c.quadraticCurveTo(44, 8, 30, 28); c.arc(0, 18, 33, 0.3, Math.PI - 0.3); c.quadraticCurveTo(-44, 8, 0, -50); c.fill(); }
+  else if (nom === 'tete') { rond(0, 6, 34, true); c.fillRect(-14, 34, 28, 18); c.beginPath(); c.arc(0, -8, 40, Math.PI, 0); c.fill(); }
+  else if (nom === 'feuille') { c.strokeRect(-32, -44, 64, 88); for (const v of [-20, 0, 20]) trait(-16, v, 16, v); }
+  else if (nom === 'assiette') { rond(0, 0, 44); rond(0, 0, 24, true); }
+  else if (nom === 'ciseaux') { rond(-22, 32, 15); rond(22, 32, 15); trait(-14, 20, 20, -46); trait(14, 20, -20, -46); }
+  else if (nom === 'maison') { trait(-44, 0, 0, -42, 44, 0); c.strokeRect(-30, 0, 60, 44); }
+  else if (nom === 'tasse') { c.fillRect(-34, -16, 56, 46); rond(28, 6, 14); trait(-16, -30, -10, -46); trait(6, -30, 12, -46); }
+  else if (nom === 'bouteille') { c.fillRect(-18, -12, 36, 60); c.fillRect(-8, -48, 16, 40); }
+  else for (const q of [14, 28, 42]) { c.beginPath(); c.arc(-24, 0, q, -0.8, 0.8); c.stroke(); }
+  c.restore();
 }
 
 export function textureEnseignes(): THREE.CanvasTexture {
-  const h = 2048 / RANGS;
-  return toile(2048, 2048, (c) => {
+  const T = 2048, l = T / COLS, h = (T * PART) / RANGS;
+  return toile(T, T, (c) => {
     const r = hasard(61);
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    ENSEIGNES.forEach(([nom, detail, fond, encre], i) => {
-      const x = (i % 2) * 1024, y = Math.floor(i / 2) * h;
-      c.fillStyle = fond;
-      c.fillRect(x, y, 1024, h);
-      c.strokeStyle = encre;
-      c.lineWidth = 5;
-      c.strokeRect(x + 12, y + 11, 1000, h - 22);
-      let t = 84;
-      do c.font = `900 ${(t -= 2)}px "Arial Narrow", "Roboto Condensed", Impact, sans-serif`;
-      while (c.measureText(nom).width > 930);
-      c.fillStyle = 'rgba(0,0,0,.28)';
-      c.fillText(nom, x + 516, y + h * 0.42 + 4);
-      c.fillStyle = encre;
-      c.fillText(nom, x + 512, y + h * 0.42);
-      c.font = 'italic 700 34px Georgia, serif';
-      c.fillText(detail, x + 512, y + h * 0.77);
-      for (let k = 0; k < 26; k++) {
-        c.fillStyle = `rgba(95,65,40,${r() * 0.16})`;
-        c.fillRect(x + r() * 930, y + r() * (h - 6), r() * 90, 1 + r() * 5);
+    const usure = (x: number, y: number, lx: number, ly: number, n: number) => {
+      for (let k = 0; k < n; k++) {
+        c.fillStyle = `rgba(95,65,40,${r() * 0.17})`;
+        c.fillRect(x + r() * lx * 0.9, y + r() * (ly - 5), r() * lx * 0.1, 1 + r() * 4);
       }
+    };
+    const polices = ['900 %px "Arial Narrow", "Roboto Condensed", Impact, sans-serif', 'italic 800 %px Georgia, "Noto Serif", serif', '800 %px Verdana, "DejaVu Sans", sans-serif', '900 %px Impact, "Arial Black", sans-serif'];
+    ENSEIGNES.forEach(([nom, detail], i) => {
+      const x = (i % COLS) * l, y = Math.floor(i / COLS) * h;
+      let [fond, encre] = DUOS[(i * 5) % DUOS.length]!;
+      if (i === 0) [fond, encre] = DUOS[0]!;
+      const style = i === 0 ? 0 : i % 5;
+      if (style === 4) [fond, encre] = [encre, fond];
+      c.save();
+      c.beginPath();
+      c.rect(x, y, l, h);
+      c.clip();
+      c.fillStyle = fond;
+      c.fillRect(x, y, l, h);
+      const milieu = style === 2 ? x + l * 0.57 : x + l / 2;
+      const large = style === 2 ? l * 0.78 : l * 0.92;
+      if (style === 0) {
+        c.strokeStyle = encre;
+        c.lineWidth = 4;
+        c.strokeRect(x + 8, y + 7, l - 16, h - 14);
+      } else if (style === 1) {
+        // Bandeau du bas dans la seconde couleur.
+        c.fillStyle = encre;
+        c.fillRect(x, y + h * 0.66, l, h * 0.34);
+      } else if (style === 2) {
+        c.fillStyle = encre;
+        dessin(c, ['ciseaux', 'roue', 'assiette', 'telephone', 'bouteille', 'maison', 'tasse', 'goutte'][i % 8]!, x + l * 0.085, y + h / 2, h * 0.78);
+      } else if (style === 3) {
+        c.fillStyle = encre;
+        c.globalAlpha = 0.28;
+        c.beginPath();
+        c.moveTo(x, y + h);
+        c.lineTo(x + l * 0.32, y);
+        c.lineTo(x, y);
+        c.moveTo(x + l, y);
+        c.lineTo(x + l * 0.76, y + h);
+        c.lineTo(x + l, y + h);
+        c.fill();
+        c.globalAlpha = 1;
+      }
+      const texte = i % 3 === 1 ? nom.toUpperCase() : nom;
+      let t = 60;
+      do c.font = polices[i % 4]!.replace('%', String((t -= 1)));
+      while (c.measureText(texte).width > large);
+      const haut = y + h * (style === 1 ? 0.36 : 0.4);
+      c.fillStyle = 'rgba(0,0,0,.28)';
+      c.fillText(texte, milieu + 2, haut + 3);
+      c.fillStyle = encre;
+      c.fillText(texte, milieu, haut);
+      c.font = '700 23px Arial, sans-serif';
+      c.fillStyle = style === 1 ? fond : encre;
+      c.fillText(detail, milieu, y + h * 0.82);
+      usure(x, y, l, h, 18);
+      c.restore();
+    });
+    PANNEAUX.forEach(([titre, detail, icone, fond, encre], i) => {
+      const x = (i % 8) * 256, y = T * PART + Math.floor(i / 8) * 256;
+      c.save();
+      c.beginPath();
+      c.rect(x, y, 256, 256);
+      c.clip();
+      c.fillStyle = fond;
+      c.fillRect(x, y, 256, 256);
+      c.fillStyle = encre;
+      if (i % 3 === 0) c.fillRect(x, y + 196, 256, 60);
+      if (i % 3 === 1) {
+        c.strokeStyle = encre;
+        c.lineWidth = 7;
+        c.strokeRect(x + 10, y + 10, 236, 236);
+      }
+      dessin(c, icone, x + 128, y + 128, 104);
+      let t = 56;
+      do c.font = `900 ${(t -= 2)}px "Arial Narrow", Impact, sans-serif`;
+      while (c.measureText(titre).width > 222);
+      c.fillText(titre, x + 128, y + 44);
+      c.font = '700 25px Arial, sans-serif';
+      if (i % 3 === 0) c.fillStyle = fond;
+      c.fillText(detail, x + 128, y + 222);
+      usure(x, y, 256, 256, 22);
+      c.restore();
     });
   });
 }

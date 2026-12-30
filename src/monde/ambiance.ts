@@ -11,9 +11,9 @@ const HEURES_PAR_SECONDE = 1 / 60;
 
 /** Couleurs selon la hauteur du soleil en degrés : [hauteur, zénith, horizon, soleil, force du soleil, force du ciel]. */
 const PALETTE: [number, number, number, number, number, number][] = [
-  [-16, 0x050916, 0x1b1a24, 0xff7a30, 0, 0.3],
-  [-7, 0x18244a, 0x70463f, 0xff7a30, 0, 0.6],
-  [-1, 0x3d5688, 0xe5844a, 0xff7a30, 0, 1.0],
+  [-16, 0x0a1024, 0x24222e, 0xff7a30, 0, 1.0],
+  [-7, 0x18244a, 0x70463f, 0xff7a30, 0, 1.1],
+  [-1, 0x3d5688, 0xe5844a, 0xff7a30, 0, 1.25],
   [3, 0x5279b0, 0xf6a860, 0xff9548, 1.6, 1.5],
   [10, 0x3088c4, 0xfadcaa, 0xffbf80, 3.2, 1.9],
   [28, 0x1484c4, 0xf0ecd4, 0xffe2b6, 4.2, 2.1],
@@ -32,7 +32,7 @@ export class Ambiance {
   readonly soleil = new THREE.DirectionalLight();
   readonly vers = new THREE.Vector3(0, 1, 0);
   private readonly cielLumiere = new THREE.HemisphereLight();
-  private readonly brume = new THREE.Fog(0xffffff, 50, 260);
+  private readonly brume = new THREE.Fog(0xffffff, 60, 760);
   private readonly dome: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   private readonly sceneReflets = new THREE.Scene();
   private readonly pmrem: THREE.PMREMGenerator;
@@ -106,7 +106,7 @@ export class Ambiance {
     this.eclairer();
     this.suivre(devant.x, devant.z);
     this.dome.position.set(x, 0, z);
-    this.dome.material.uniforms.uTemps!.value = this.temps;
+    this.dome.material.uniforms.uTemps!.value = TEMPS.temps.value = this.temps;
 
     this.gouttes.visible = this.impacts.visible = this.pluie > 0.01;
     for (const p of [this.gouttes, this.impacts]) {
@@ -121,11 +121,15 @@ export class Ambiance {
     this.halos.material.opacity = allume;
     this.flaquesLumiere.material.opacity = allume * (this.lampes.length ? 0.16 : 0.42);
     this.halos.visible = this.flaquesLumiere.visible = allume > 0.01;
-    const proches = LAMPES.map((l) => ({ l, d: Math.hypot(l.x - devant.x, l.z - devant.z) })).sort((a, b) => a.d - b.d);
+    const proches = LAMPES.map((l) => ({ l, d: Math.hypot(l.x - devant.x, l.z - devant.z) })).filter((p) => p.d < 90).sort((a, b) => a.d - b.d);
     // Une lumière s'éteint en douceur avant de sauter au lampadaire suivant.
     const limite = proches[this.lampes.length]?.d ?? 99;
     this.lampes.forEach((p, i) => {
-      const { l, d } = proches[i]!;
+      if (!proches[i]) {
+        p.intensity = 0;
+        return;
+      }
+      const { l, d } = proches[i];
       p.position.copy(l);
       p.intensity = allume * 75 * Math.min(1, Math.max(0, (limite - d) / 9));
     });
@@ -157,9 +161,14 @@ export class Ambiance {
     u.uLueur!.value.copy(teinte(3)).multiplyScalar((1 - gris) * (1 - nuit * 0.8));
     u.uNuit!.value = nuit * (1 - gris);
     u.uCouvert!.value = gris;
+    TEMPS.zenith.value.copy(zenith);
+    TEMPS.horizon.value.copy(horizon);
+    TEMPS.lueur.value.copy(u.uLueur!.value as THREE.Color);
+    TEMPS.soleil.value.set(s.x, s.y, s.z);
     this.brume.color.copy(horizon);
-    this.brume.near = 50 - 32 * gris;
-    this.brume.far = 260 - 90 * gris;
+    // Une brume de chaleur garde le fond visible, comme un vrai après-midi sec.
+    this.brume.near = 45 - 30 * gris;
+    this.brume.far = 780 - 480 * gris;
 
     const plein = force(4);
     if (plein > 0) {
@@ -172,7 +181,7 @@ export class Ambiance {
       this.soleil.color.set(0x8aa4dc);
       this.soleil.intensity = 0.55 * THREE.MathUtils.smoothstep(-s.hauteur, 1, 12) * (1 - 0.8 * gris);
     }
-    this.cielLumiere.color.copy(zenith).lerp(new THREE.Color(0xffffff), 0.55 * (1 - nuit) + 0.12);
+    this.cielLumiere.color.copy(zenith).lerp(new THREE.Color(0xffffff), 0.68 * (1 - nuit) + 0.12);
     this.cielLumiere.groundColor.copy(horizon).lerp(new THREE.Color(0xb98a5c), 0.5).multiplyScalar(1 - nuit * 0.55);
     this.cielLumiere.intensity = force(5) * (1 - 0.18 * gris);
     this.rendu.toneMappingExposure = 1.08 + 0.12 * nuit;
@@ -238,7 +247,7 @@ function creerDome(): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> {
         #include <colorspace_fragment>
       }`,
   });
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 20), m);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1200, 32, 20), m);
   dome.renderOrder = -1;
   dome.frustumCulled = false;
   return dome;
