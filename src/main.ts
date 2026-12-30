@@ -5,8 +5,8 @@ import { Pilotage } from './commandes';
 import { Ambiance } from './monde/ambiance';
 import { TEMPS } from './monde/materiaux';
 import { creerMonde } from './monde/rue';
-import { hauteurEn } from './monde/plan';
 import { textureOmbre } from './monde/textures';
+import { hauteurEn, rueEn } from './monde/plan';
 import { ModeleMoto } from './moto/modele';
 import { avancer, MOTO, nouvelEtat, type EtatMoto } from './moto/physique';
 import { Poussiere } from './moto/poussiere';
@@ -140,6 +140,7 @@ function lancer(): void {
   const arc = $('arc');
   const fluidite = $('fluidite');
   const horloge = $('horloge');
+  const rueAffichee = $('rue');
   let precedent = performance.now();
   let reserve = 0;
   let affiche = 0;
@@ -178,6 +179,7 @@ function lancer(): void {
     rue?.avancer(camera.objet, ambiance.heure, ambiance.pluie, dt);
     const portee = pilotage.actif ? 16 : 6;
     ambiance.avancer(dt, camera.objet, image.x, image.z, { x: image.x - Math.sin(image.cap) * portee, z: image.z - Math.cos(image.cap) * portee });
+    monde.troncons.avancer(image.x, image.z);
     monde.lueurs.opacity = ambiance.nuit * 0.75;
     monde.lueurs.visible = ambiance.nuit > 0.01;
     monde.eau.opacity = Math.min(0.92, ambiance.mouille * 1.4);
@@ -192,6 +194,8 @@ function lancer(): void {
       const h = Math.floor(ambiance.heure);
       horloge.textContent = `${h} h ${String(Math.floor((ambiance.heure - h) * 60)).padStart(2, '0')}`;
       if (document.activeElement !== curseurHeure) curseurHeure.value = String(ambiance.heure);
+      const ici = rueEn(image.x, image.z);
+      if (ici && ici !== rueAffichee.textContent) rueAffichee.textContent = ici;
       fluidite.textContent = `${qualite.ips} images/s`;
     }
     rendu.render(scene, camera.objet);
@@ -206,12 +210,13 @@ function interpoler(sortie: EtatMoto, a: EtatMoto, b: EtatMoto, t: number): void
   for (const k of ['x', 'z', 'cap', 'inclinaison', 'avant', 'arriere', 'courbure', 'direction'] as const) sortie[k] = a[k] + (b[k] - a[k]) * t;
 }
 
-/** Plan d'accueil : la caméra dérive lentement devant la moto à l'arrêt. */
+/** Plan d'accueil : la caméra dérive lentement à côté de la moto à l'arrêt. */
 function presenter(c: THREE.PerspectiveCamera, e: EtatMoto, t: number): void {
-  const a = 0.62 + Math.sin(t * 0.18) * 0.22;
+  const a = e.cap + 0.62 + Math.sin(t * 0.18) * 0.22;
   const d = c.aspect < 1 ? 4.6 : 3.7;
-  c.position.set(e.x - Math.sin(a) * d, 1.15, e.z + Math.cos(a) * d);
-  c.lookAt(e.x - (c.aspect < 1 ? 0 : 0.9), c.aspect < 1 ? -0.35 : 0.95, e.z - 0.3);
+  const cote = c.aspect < 1 ? 0 : 0.9;
+  c.position.set(e.x + Math.sin(a) * d, 1.15, e.z + Math.cos(a) * d);
+  c.lookAt(e.x - Math.cos(a) * cote, c.aspect < 1 ? -0.35 : 0.95, e.z + Math.sin(a) * cote);
   c.fov = 48;
   c.updateProjectionMatrix();
 }

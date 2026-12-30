@@ -2,7 +2,7 @@
 
 Un jeu 3D dans le navigateur où l'on incarne un conducteur de zémidjan dans un quartier de Lomé.
 
-**État : étape 2 en cours, ambiance.** Une moto pilotable dans une rue fictive de 200 m, avec étals, arbres, cycle jour/nuit, pluie et sons de rue placés dans l'espace. Pas encore de circulation ni de mission.
+**État : monde et design.** Une moto pilotable dans un premier morceau du vrai quartier du Grand Marché, avec étals, cycle jour/nuit, pluie et sons de rue. Ce qui est réel ou inventé est détaillé dans [docs/WORLD_LOME.md](docs/WORLD_LOME.md). Pas encore de circulation ni de mission.
 
 ## Lancer le jeu
 
@@ -39,7 +39,10 @@ npm run dev
 
 | Fichier | Rôle |
 |---|---|
-| `src/monde/plan.ts` | Dimensions, sols, trous et obstacles ; aucune dépendance à three.js |
+| `outils/preparer-quartier.mjs` | Transforme les données de carte en `src/assets/quartier.json` |
+| `src/monde/plan.ts` | Rues, murs, sols, trous et obstacles ; aucune dépendance à three.js |
+| `src/monde/monuments.ts` | Grand Marché et cathédrale |
+| `src/monde/troncons.ts` | Découpe le décor en carrés et masque ce qui est loin |
 | `src/moto/physique.ts` | Physique de la moto ; tous les réglages de conduite sont en haut du fichier |
 | `src/moto/moteur.ts` | Régime et boîte de vitesses |
 | `src/son.ts` | Bruit du moteur, klaxon, roulement, chocs |

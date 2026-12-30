@@ -21,7 +21,7 @@ const PALETTE: [number, number, number, number, number, number][] = [
 ];
 
 const TETES = { hauteur: 6.35, avancee: 1.7 };
-export const LAMPES = POTEAUX.map((p) => new THREE.Vector3(p.x - Math.sign(p.x) * TETES.avancee, TETES.hauteur, p.z));
+export const LAMPES = POTEAUX.map((p) => new THREE.Vector3(p.x + Math.sin(p.angle) * TETES.avancee, TETES.hauteur, p.z + Math.cos(p.angle) * TETES.avancee));
 
 export class Ambiance {
   heure = 14.5;
@@ -32,7 +32,7 @@ export class Ambiance {
   readonly soleil = new THREE.DirectionalLight();
   readonly vers = new THREE.Vector3(0, 1, 0);
   private readonly cielLumiere = new THREE.HemisphereLight();
-  private readonly brume = new THREE.Fog(0xffffff, 45, 330);
+  private readonly brume = new THREE.Fog(0xffffff, 50, 260);
   private readonly dome: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   private readonly sceneReflets = new THREE.Scene();
   private readonly pmrem: THREE.PMREMGenerator;
@@ -158,8 +158,8 @@ export class Ambiance {
     u.uNuit!.value = nuit * (1 - gris);
     u.uCouvert!.value = gris;
     this.brume.color.copy(horizon);
-    this.brume.near = 45 - 30 * gris;
-    this.brume.far = 330 - 150 * gris;
+    this.brume.near = 50 - 32 * gris;
+    this.brume.far = 260 - 90 * gris;
 
     const plein = force(4);
     if (plein > 0) {

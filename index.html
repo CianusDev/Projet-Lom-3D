@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Projet Lomé 3D</title>
-    <meta name="claude:search" content="Prototype de jeu 3D dans le navigateur. On conduit une moto de zémidjan dans une rue fictive de 200 mètres inspirée de Lomé, au clavier ou au tactile. Jeu de conduite de moto, moto-taxi, motorbike driving game." />
+    <meta name="claude:search" content="Prototype de jeu 3D dans le navigateur. On conduit une moto de zémidjan dans les rues du quartier du Grand Marché de Lomé, au clavier ou au tactile. Jeu de conduite de moto, moto-taxi, motorbike driving game." />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#12805c" />
   </head>
@@ -13,7 +13,7 @@
     <main id="accueil">
       <div class="enseigne">
         <h1>Projet Lomé 3D</h1>
-        <p>Prototype de conduite</p>
+        <p>Quartier du Grand Marché</p>
       </div>
       <p id="panne" hidden>La 3D ne démarre pas sur ce navigateur. Essaie avec une version récente de Chrome, Firefox ou Safari.</p>
       <button id="demarrer" type="button" disabled>Chargement…</button>
@@ -36,6 +36,8 @@
       </svg>
       <output id="vitesse">0</output><span>km/h</span>
     </div>
+
+    <p id="rue" aria-live="polite"></p>
 
     <div id="outils">
       <button id="vue" type="button">Vue</button>
@@ -61,6 +63,7 @@
         <section class="credits">
           <h2>Crédits</h2>
           <p>Sons de rue enregistrés au Togo par <a href="https://www.verot.net/field_recordings_togo.htm" target="_blank" rel="noopener">Colin Verot</a>, raccourcis et mixés, sous licence <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/deed.fr" target="_blank" rel="noopener">CC BY-NC-SA 3.0</a>.</p>
+          <p>Plan du quartier : © contributeurs <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL), Overture Maps, Google Open Buildings, Microsoft. Hauteurs et façades inventées.</p>
           <p>Moteur 3D : <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a> (MIT).</p>
         </section>
         </div>

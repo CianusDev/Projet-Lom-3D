@@ -23,4 +23,8 @@ Modifications : extraits découpés, passés en mono, mis à niveau et mélangé
 
 ## Images, modèles et données
 
-Aucun élément importé pour l'instant. Les modèles, les textures, le bruit du moteur, le klaxon et la pluie sont produits par le code du projet, et les noms des enseignes sont inventés.
+| Fichier | Contenu | Auteurs | Licence |
+|---|---|---|---|
+| `src/assets/quartier.json` | Rues et contours de bâtiments, positions en partie corrigées | © contributeurs [OpenStreetMap](https://www.openstreetmap.org/copyright), [Overture Maps Foundation](https://overturemaps.org), Google Open Buildings (CC BY 4.0), Microsoft (ODbL) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+
+Ce fichier dérivé reste sous ODbL : toute version modifiée doit être partagée sous la même licence. Aucune photo n'est importée. Les modèles, les textures, le bruit du moteur, le klaxon et la pluie sont produits par le code du projet, et les noms des enseignes sont inventés.

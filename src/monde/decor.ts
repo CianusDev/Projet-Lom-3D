@@ -2,7 +2,11 @@
 import * as THREE from 'three';
 import { choisir, hasard, Lot } from '../outils';
 import { materiauDecor } from './materiaux';
-import { ETALS, NB_ZONES, zoneDe } from './plan';
+import { ETALS } from './plan';
+import { ombres, type Troncons } from './troncons';
+
+/** Distance au-delà de laquelle un étal passe en version simple, en mètres. */
+const DETAIL = 18;
 
 const TOILES: [number, number][] = [[0xc9321f, 0xf5efe0], [0x1d5fa8, 0xf2c230], [0x1f8a5a, 0xf5efe0], [0xe2791c, 0x2c5f94], [0xd64a86, 0xf7dc6a]];
 const place = (x: number, y: number, z: number, e = 1) => new THREE.Matrix4().makeScale(e, e, e).setPosition(x, y, z);
@@ -43,7 +47,7 @@ function bassine(lot: Lot, x: number, y: number, z: number, couleur: number, con
 }
 
 /** Un étal tourné vers +z, environ 1,8 m de large. */
-function etal(sorte: number): Lot {
+function etal(sorte: number, simple = false): Lot {
   const lot = new Lot();
   const r = hasard(700 + sorte);
   parasol(lot, TOILES[sorte % TOILES.length]!);
@@ -54,6 +58,13 @@ function etal(sorte: number): Lot {
     lot.boite(0, haut - 0.03, 0.1, 1.75, 0.05, 0.85, bois);
     for (const x of [-0.8, 0.8]) for (const z of [-0.26, 0.46]) lot.boite(x, haut / 2 - 0.03, z, 0.06, haut - 0.05, 0.06, 0x64432b, 0x8a6240);
     lot.boite(0, 0.25, 0.1, 1.6, 0.03, 0.06, 0x64432b);
+  }
+  if (simple) {
+    // De loin, la marchandise se résume à quelques masses de couleur.
+    const teintes = [[0xd3301e, 0xe9a51e], [0xe68a1c, 0x8fae2f], [0xc02f52, 0x1f5fa6], [0x2f79b8, 0xe9dcc0]][sorte]!;
+    teintes.forEach((c, i) => lot.boite(i * 0.8 - 0.4, (sorte === 3 ? 0 : haut) + 0.09, 0.1, 0.72, 0.18, 0.7, c));
+    if (sorte === 2) lot.boite(0, 1.68, -0.42, 1.8, 0.95, 0.02, 0xe8a81f);
+    return lot;
   }
   if (sorte === 0) {
     // Tomates, piments, oignons.
@@ -90,20 +101,12 @@ function etal(sorte: number): Lot {
   return lot;
 }
 
-export function creerDecor(): THREE.Group {
-  const g = new THREE.Group();
+export function creerDecor(troncons: Troncons): void {
   const materiau = materiauDecor({ side: THREE.DoubleSide });
   for (let s = 0; s < 4; s++) {
-    const forme = etal(s).geometrie();
-    for (let zone = 0; zone < NB_ZONES; zone++) {
-      const ici = ETALS.filter((e) => e.sorte === s && zoneDe(e.z) === zone);
-      if (!ici.length) continue;
-      const m = new THREE.InstancedMesh(forme, materiau, ici.length);
-      ici.forEach((e, i) => m.setMatrixAt(i, new THREE.Matrix4().makeRotationY(e.angle).setPosition(e.x, 0, e.z)));
-      m.castShadow = m.receiveShadow = true;
-      m.computeBoundingSphere();
-      g.add(m);
-    }
+    const ici = ETALS.filter((e) => e.sorte === s);
+    const pose = (e: { x: number; z: number; angle: number }) => new THREE.Matrix4().makeRotationY(e.angle).setPosition(e.x, 0, e.z);
+    troncons.instances(ici, etal(s).geometrie(), materiau, pose, ombres, 0, DETAIL);
+    troncons.instances(ici, etal(s, true).geometrie(), materiau, pose, ombres, DETAIL);
   }
-  return g;
 }

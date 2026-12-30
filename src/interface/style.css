@@ -45,8 +45,8 @@ dd { margin: 0; }
 .tactile .clavier { display: none; }
 .tactile .doigts { display: block; }
 
-#tableau, #outils, #tactile { position: fixed; opacity: 0; visibility: hidden; transition: opacity .3s; }
-.en-jeu :is(#tableau, #outils) { opacity: 1; visibility: visible; }
+#tableau, #outils, #tactile, #rue { position: fixed; opacity: 0; visibility: hidden; transition: opacity .3s; }
+.en-jeu :is(#tableau, #outils, #rue) { opacity: 1; visibility: visible; }
 .en-jeu #accueil { opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s; }
 
 #tableau {
@@ -59,6 +59,10 @@ dd { margin: 0; }
 #vitesse { display: block; margin-top: -46px; font-size: 42px; line-height: 1; font-weight: 900; font-variant-numeric: tabular-nums; }
 #tableau span { font-size: 14px; }
 
+/* Plaque de rue : fond bleu, filet blanc. */
+#rue { left: max(20px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); margin: 0; padding: 7px 14px; background: #1b4a8c; border: 2px solid #fff; box-shadow: 0 0 0 3px #1b4a8c; color: #fff; pointer-events: none; }
+#rue:empty { display: none; }
+.tactile #rue { bottom: auto; top: calc(max(14px, env(safe-area-inset-top)) + 6px); left: calc(max(14px, env(safe-area-inset-left)) + 118px); font-size: 14px; }
 #outils { z-index: 2; top: max(14px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); display: flex; gap: 8px; align-items: flex-start; }
 #outils > button, summary {
   min-height: 44px; padding: 0 16px; border: 0; background: rgb(29 23 18 / .78); color: var(--creme);
@@ -104,7 +108,7 @@ input { width: 20px; height: 20px; accent-color: var(--jaune); }
 /* En tactile, le compteur passe en haut à gauche pour laisser la place aux pouces. */
 .tactile #tableau { right: auto; left: max(14px, env(safe-area-inset-left)); bottom: auto; top: max(14px, env(safe-area-inset-top)); width: 104px; padding: 8px 8px 6px; }
 .tactile #vitesse { font-size: 30px; margin-top: -33px; }
-@media (max-width: 480px) { #outils { gap: 5px; } #outils > button, summary { padding: 0 9px; font-size: 15px; } .tactile #tableau { top: calc(max(14px, env(safe-area-inset-top)) + 54px); } }
+@media (max-width: 480px) { #outils { gap: 5px; } #outils > button, summary { padding: 0 9px; font-size: 15px; } .tactile #tableau { top: calc(max(14px, env(safe-area-inset-top)) + 54px); } .tactile #rue { top: calc(max(14px, env(safe-area-inset-top)) + 60px); } }
 @media (max-aspect-ratio: 1/1) {
   #accueil { width: 100%; justify-content: flex-end; }
   h1 { font-size: clamp(30px, 10vw, 50px); }
