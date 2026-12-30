@@ -101,7 +101,7 @@ const ligne = (p: Point[]) => (x: number) => {
 /** Rivage : le boulevard est réel, la largeur de la plage (120 à 150 m) est estimée. */
 export const rivage = ligne([[-500, 598], [-350, 535], [-200, 497], [-50, 452], [100, 392], [250, 322], [400, 250], [500, 200]]);
 /** Bord sud du boulevard de la République, où commence le sable. */
-const bordPlage = ligne([[-500, 464], [-360, 403], [-300, 380], [-200, 372], [-90, 341], [100, 261], [240, 197], [500, 72]]);
+export const bordPlage = ligne([[-500, 464], [-360, 403], [-300, 380], [-200, 372], [-90, 341], [100, 261], [240, 197], [500, 72]]);
 export const PENTE = 0.91; // la côte est oblique : on ramène l'écart en z à une vraie distance
 /** Distance à la mer, positive sur la terre. */
 export const distanceMer = (x: number, z: number) => (rivage(x) - z) * PENTE;

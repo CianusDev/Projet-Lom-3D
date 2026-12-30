@@ -112,6 +112,7 @@ kbd { display: inline-block; min-width: 26px; margin-right: 6px; padding: 1px 6p
 #carte::backdrop { background: rgb(0 0 0 / .55); }
 #carte header { display: flex; align-items: center; gap: 8px; }
 #carte header p { margin: 0 auto 0 0; }
+@media (max-width: 620px) { #carte header { flex-wrap: wrap; } #carte header p { flex: 1 0 100%; } #carte #effacer { margin-left: auto; } }
 #carte button { min-height: 44px; padding: 0 16px; border: 0; background: var(--vert); color: #fff; }
 .cadre { flex: 1; min-height: 0; }
 #plan { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
@@ -185,6 +186,7 @@ input { width: 20px; height: 20px; accent-color: var(--jaune); }
   #annonce { top: 34%; }
   .tactile #caisse { width: calc(100vw - 252px); max-width: 158px; }
   .tactile #dialogue, .tactile.negocie #dialogue { left: 50%; width: calc(100vw - 24px); bottom: calc(272px + env(safe-area-inset-bottom)); }
+  body.tactile:not(.negocie) #dialogue { top: calc(232px + env(safe-area-inset-top)); bottom: auto; }
   .tactile.negocie #dialogue { bottom: calc(206px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 480px) {

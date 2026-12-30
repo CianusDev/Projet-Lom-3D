@@ -1,9 +1,9 @@
 /** Mini-carte tournante, grande carte et itinéraire. Tout est dessiné à partir du plan du quartier. */
 import { accrocher, itineraire } from '../circulation/reseau';
-import { BATIMENTS, RUES, ZONE, type Point } from '../monde/plan';
+import { BATIMENTS, bordPlage, rivage, RUES, ZONE, type Point } from '../monde/plan';
 
 const L = ZONE.x1 - ZONE.x0, H = ZONE.z1 - ZONE.z0;
-const COULEURS = { cour: '#8f8468', bati: '#5d5340', repere: '#b5562f', rue: '#efe6cf', ruelle: '#d3c7a8', route: '#1b6fd0', bord: '#1d1712' };
+const COULEURS = { cour: '#8f8468', bati: '#5d5340', repere: '#b5562f', rue: '#efe6cf', ruelle: '#d3c7a8', route: '#1b6fd0', bord: '#1d1712', sable: '#e3c98f', mer: '#3f8fae' };
 const REPERES: { nom: string; x: number; z: number }[] = BATIMENTS.filter((b) => b.nom).map((b) => ({
   nom: b.nom!, x: b.c.reduce((s, p) => s + p[0], 0) / b.c.length, z: b.c.reduce((s, p) => s + p[1], 0) / b.c.length,
 }));
@@ -26,6 +26,16 @@ function fond(): HTMLCanvasElement {
   c.translate(-ZONE.x0, -ZONE.z0);
   c.fillStyle = COULEURS.cour;
   c.fillRect(ZONE.x0, ZONE.z0, L, H);
+  // Plage et mer, au sud.
+  for (const [bord, couleur] of [[bordPlage, COULEURS.sable], [rivage, COULEURS.mer]] as const) {
+    c.beginPath();
+    c.moveTo(ZONE.x0, ZONE.z1);
+    for (let x = ZONE.x0; x < ZONE.x1; x += 10) c.lineTo(x, bord(x));
+    c.lineTo(ZONE.x1, bord(ZONE.x1));
+    c.lineTo(ZONE.x1, ZONE.z1);
+    c.fillStyle = couleur;
+    c.fill();
+  }
   c.lineCap = c.lineJoin = 'round';
   for (const r of [...RUES].sort((a, b) => a.demi - b.demi)) {
     chemin(c, r.p);
