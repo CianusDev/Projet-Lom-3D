@@ -239,6 +239,8 @@ export function creerDecor(troncons: Troncons): void {
   SORTES_ETAL.forEach((_, s) => {
     const ici = ETALS.filter((e) => e.sorte === s);
     troncons.instances(ici, etal(s).geometrie(), materiau, pose, ombres, 0, DETAIL);
-    troncons.instances(ici, etal(s, true).geometrie(), materiau, pose, ombres, DETAIL);
   });
+  // De loin, tous les étals d'un morceau ne font qu'un.
+  const simples = SORTES_ETAL.map((_, s) => etal(s, true).geometrie());
+  troncons.fondre(ETALS, (e) => simples[e.sorte]!, materiau, pose, DETAIL);
 }

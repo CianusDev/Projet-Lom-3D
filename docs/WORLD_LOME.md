@@ -39,11 +39,15 @@ Photos utilisées : voir `CREDITS.md`.
 
 La ville est découpée en carrés de 48 m. Ceux à moins de 150 m du joueur sont fabriqués en détail, quelques millisecondes par image, puis libérés plus loin. Au-delà, `lointain.ts` dessine tous les bâtiments en blocs simples et les arbres en silhouettes, en trois appels de dessin.
 
+## La vie dans les rues
+
+Tout est inventé. Loin du marché, on trouve des kiosques, des buvettes, du linge qui sèche, des couturiers et des foyers de cuisine. Des gens sont assis sur les bancs et aux terrasses, debout sur le pas des portes, ou travaillent près des pirogues. Des poules et des chèvres vivent dans les rues calmes et s'écartent devant la moto (`animaux.ts`).
+
 ## Contre la répétition
 
 - Six familles de bâtiments : boutiques, maisons à galerie, bureaux, entrepôts, maisons basses, chantiers.
 - 48 enseignes et 16 petits panneaux, distribués sans doublon entre voisins.
-- 14 sortes d'étals, 13 sortes d'objets de rue, six genres de clôtures.
+- 14 sortes d'étals, 19 sortes d'objets de rue, six genres de clôtures.
 - Taches et poussière des murs posées selon la position, donc jamais identiques.
 
 ## Refaire le plan

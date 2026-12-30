@@ -82,13 +82,14 @@ function toiture(lots: Lots, c: Point[], s: Style, r: () => number): void {
   }
 }
 
-function batiment(lots: Lots, c: Point[], s: Style, graine: number): void {
+/** Rend la main après chaque pan : un grand immeuble ne doit pas figer l'image. */
+function* batiment(lots: Lots, c: Point[], s: Style, graine: number): Generator<void> {
   const r = hasard(graine);
   const garde = s.tole ? 0 : s.etages > 0 || s.aire > 120 ? 0.6 : 0;
-  c.forEach((a, i) => {
+  for (const [i, a] of c.entries()) {
     const b = c[(i + 1) % c.length]!;
     const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
-    if (l < 0.05) return;
+    if (l < 0.05) continue;
     const nx = dz / l, nz = -dx / l;
     const surRue = l > 3 && [0.25, 0.5, 0.75].filter((t) => margeFacades(a[0] + dx * t + nx * 1.3, a[1] + dz * t + nz * 1.3) > 0.4).length >= 2;
     const m = lots.murs;
@@ -104,6 +105,7 @@ function batiment(lots: Lots, c: Point[], s: Style, graine: number): void {
         const sol = distancesSols(x + nx * 0.2, z + nz * 0.2);
         facade(lots, large, s, r, Math.max(0, 0.1 - Math.max(sol.paves, sol.bitume, sol.terre)));
         t += large;
+        yield;
       }
       placer(lots, poseFacade(a[0] + dx / 2, a[1] + dz / 2, nx, nz));
     } else {
@@ -118,7 +120,7 @@ function batiment(lots: Lots, c: Point[], s: Style, graine: number): void {
       m.faces = 6;
       m.boite(0, s.h + garde / 2, -0.09, l, garde, 0.18, s.mur, s.sombre);
     }
-  });
+  }
   toiture(lots, c, s, r);
 }
 
@@ -232,7 +234,7 @@ export function creerBatiments(troncons: Troncons): THREE.MeshBasicMaterial {
     for (const { b, i } of parCle.get(morceau.cle) ?? []) {
       if (b.nom === 'Grand Marché') grandMarche(lots, b.c);
       else if (b.nom?.startsWith('Cathédrale')) cathedrale(lots);
-      else batiment(lots, b.c, STYLES[i]!, 9000 + i);
+      else yield* batiment(lots, b.c, STYLES[i]!, 9000 + i);
       yield;
     }
     yield* clotures(lots, morceau.x0, morceau.z0);
@@ -240,8 +242,9 @@ export function creerBatiments(troncons: Troncons): THREE.MeshBasicMaterial {
     for (const [nom, mat, a] of [['murs', murs, Infinity], ['reliefs', murs, 85], ['details', murs, 34], ['enseignes', enseignes, Infinity], ['grilles', grilles, 60], ['lueurs', lueurs, 110]] as const) {
       if (lots[nom].vide) continue;
       const mesh = new THREE.Mesh(lots[nom].geometrie(), mat);
-      if (nom === 'murs' || nom === 'reliefs') ombres(mesh);
-      if (nom === 'enseignes' || nom === 'details') mesh.receiveShadow = true;
+      if (nom === 'murs') ombres(mesh);
+      // Leurs ombres sont trop fines pour justifier de les dessiner deux fois.
+      if (nom === 'reliefs' || nom === 'enseignes' || nom === 'details') mesh.receiveShadow = true;
       if (nom === 'grilles') mesh.renderOrder = 9;
       if (nom === 'lueurs') mesh.renderOrder = 7;
       morceau.ajouter(mesh, 0, a);

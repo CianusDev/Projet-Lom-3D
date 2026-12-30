@@ -48,7 +48,7 @@ npm run dev
 | `src/monde/monuments.ts` | Grand Marché et cathédrale |
 | `src/monde/troncons.ts`, `lointain.ts` | Chargement de la ville par morceaux, et ville vue de loin |
 | `src/monde/style.ts`, `facades.ts`, `batiments.ts` | Aspect de chaque bâtiment, façades, toits et clôtures |
-| `src/monde/decor.ts`, `objets.ts`, `mer.ts` | Étals, objets de rue, mer |
+| `src/monde/decor.ts`, `objets.ts`, `animaux.ts`, `mer.ts` | Étals, objets de rue, poules, chèvres et oiseaux, mer |
 | `src/personnages/peuplement.ts` | Qui se trouve où : étals, clients, groupes, trajets à pied ; aucune dépendance à three.js |
 | `src/personnages/index.ts` | Vie des personnages : horaires, marche, écart devant la moto |
 | `src/personnages/garderobe.ts` | Tire au sort chaque personne : corps, tête, habits, accessoires, corpulence |

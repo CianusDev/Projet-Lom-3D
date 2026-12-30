@@ -34,7 +34,7 @@ function materiau(troncons: Troncons, instancie: boolean): THREE.MeshLambertMate
           vec2 f = abs(fract(q) - .5);
           float net = 1. - smoothstep(.2, .7, max(fwidth(q.x), fwidth(q.y)));
           float vitre = step(f.x, .2) * step(f.y, .22) * step(vMur.y, vMur.z - .6);
-          float hasard = fract(sin(dot(floor(q) + vMur.z, vec2(12.99, 78.23))) * 43758.5);
+          float hasard = fract(sin(dot(floor(q) + floor(vMur.z + .37), vec2(12.99, 78.23))) * 43758.5);
           vitre *= step(.3, hasard);
           diffuseColor.rgb *= 1. - .62 * mix(.13, vitre, net);
           totalEmissiveRadiance += vec3(1., .72, .4) * uNuit * .75 * mix(.05, vitre * step(.66, hasard), net);

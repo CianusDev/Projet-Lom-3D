@@ -145,7 +145,7 @@ export function flanc(lots: Lots, l: number, s: Style, r: () => number): void {
       m.faces = 1;
       m.eclat = r() < 0.3 ? 11 : 0;
       m.motif = 200;
-      m.boite(x, y, 0, 0.9, 1.1, 0.03, VITRE);
+      m.boite(x, y, 0.03, 0.9, 1.1, 0.03, VITRE);
       m.eclat = m.motif = 0;
       m.faces = 5;
       // Appui, linteau et montants.

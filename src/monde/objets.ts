@@ -254,16 +254,19 @@ const TEINTES_MOTO = [0xa32018, 0x1c1d20, 0x1f4a8a, 0x1c1d20, 0x7a1a24, 0x2f6b4a
 export function creerObjets(troncons: Troncons): void {
   const mat = materiauDecor({ side: THREE.DoubleSide });
   const pose = (e: { x: number; z: number; angle: number }) => new THREE.Matrix4().makeRotationY(e.angle).setPosition(e.x, 0, e.z);
+  // Trois lots par morceau, selon la distance à laquelle un objet se remarque encore.
+  const portees = new Map<number, { o: { x: number; z: number; angle: number }; g: THREE.BufferGeometry }[]>();
   SORTES_OBJET.forEach((nom, s) => {
     const ici = OBJETS.filter((o) => o.sorte === s);
     if (!ici.length || nom === 'chevalet' || nom === 'affiche') return;
     const n = nom === 'moto' ? TEINTES_MOTO.length : GRANDS.includes(nom) ? 6 : VARIANTES;
-    const loin = nom === 'moto' ? 70 : nom === 'pirogue' || nom === 'paillote' ? Infinity : GRANDS.includes(nom) ? 110 : 60;
-    for (let v = 0; v < n; v++) {
-      const geo = (nom === 'moto' ? moto(TEINTES_MOTO[v]!) : objet(s, hasard(s * 31 + v * 7 + 3))).geometrie();
-      troncons.instances(ici.filter((_, i) => (i * 5) % n === v), geo, mat, pose, ombres, 0, loin);
-    }
+    const loin = nom === 'pirogue' || nom === 'paillote' ? Infinity : GRANDS.includes(nom) ? 110 : 65;
+    const formes = Array.from({ length: n }, (_, v) => (nom === 'moto' ? moto(TEINTES_MOTO[v]!) : objet(s, hasard(s * 31 + v * 7 + 3))).geometrie());
+    const lot = portees.get(loin) ?? [];
+    portees.set(loin, lot);
+    ici.forEach((o, i) => lot.push({ o, g: formes[(i * 5) % n]! }));
   });
+  for (const [loin, lot] of portees) troncons.fondre(lot.map(({ o, g }) => ({ ...o, g })), (t) => t.g, mat, pose, 0, loin);
 
   // Chevalets et grandes affiches : textes différents, donc assemblés par morceau.
   const matPanneaux = materiauDecor({ map: textureEnseignes() });

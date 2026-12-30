@@ -73,6 +73,47 @@ export class Troncons {
     });
   }
 
+  /**
+   * Objets variés mais peu nombreux : tous ceux d'un morceau sont soudés en une seule géométrie,
+   * donc un seul appel de dessin, quel que soit le nombre de formes.
+   */
+  fondre<T extends { x: number; z: number }>(
+    liste: readonly T[], forme: (t: T) => THREE.BufferGeometry, materiau: THREE.Material, pose: (t: T) => THREE.Matrix4, de = 0, a = Infinity,
+  ): void {
+    const parCle = parMorceau(liste);
+    this.fabriquer(function* (morceau) {
+      const ici = parCle.get(morceau.cle);
+      if (!ici) return;
+      const formes = ici.map(forme);
+      const n = formes.reduce((s, g) => s + g.attributes.position!.count, 0), t = formes.reduce((s, g) => s + g.index!.count, 0);
+      const noms = ['position', 'normal', 'uv', 'color', 'aspect'] as const, tailles = [3, 3, 2, 3, 2];
+      const sortie = tailles.map((k) => new Float32Array(n * k)), index = new Uint32Array(t);
+      let v = 0, i = 0;
+      for (const [k, g] of formes.entries()) {
+        const e = pose(ici[k]!).elements, nb = g.attributes.position!.count;
+        noms.forEach((nom, q) => {
+          const src = g.attributes[nom]!.array as Float32Array, dst = sortie[q]!, o = v * tailles[q]!;
+          if (q > 1) return dst.set(src, o);
+          for (let s = 0; s < src.length; s += 3) {
+            const x = src[s]!, y = src[s + 1]!, z = src[s + 2]!;
+            for (let c = 0; c < 3; c++) dst[o + s + c] = e[c]! * x + e[4 + c]! * y + e[8 + c]! * z + (q ? 0 : e[12 + c]!);
+          }
+        });
+        const src = g.index!.array;
+        for (let s = 0; s < src.length; s++) index[i + s] = src[s]! + v;
+        i += src.length;
+        v += nb;
+        if (k % 4 === 3) yield;
+      }
+      const g = new THREE.BufferGeometry();
+      noms.forEach((nom, q) => g.setAttribute(nom, new THREE.BufferAttribute(sortie[q]!, tailles[q]!)));
+      g.setIndex(new THREE.BufferAttribute(index, 1));
+      const mesh = new THREE.Mesh(g, materiau);
+      ombres(mesh);
+      morceau.ajouter(mesh, de, a);
+    });
+  }
+
   private commencer(cle: number): Etat {
     const i = cle % NI, j = Math.floor(cle / NI);
     const groupe = new THREE.Group();

@@ -260,6 +260,13 @@ function installer(): void {
     n++;
   }
 
+  // Sur le sable : familles, amis, enfants qui jouent près de l'eau.
+  for (let x = ZONE.x0 + 14; x < ZONE.x1 - 14; x += 9 + r() * 12) {
+    const z = rivage(x) - 8 - r() * 45;
+    if (marge(x, z) < 1.7 || distancePlage(x, z) < 6 || places.un(x, z, () => true)) continue;
+    if (r() < 0.4) ronde(x, z); else groupeEn(x, z, 2 + Math.floor(r() * 3));
+  }
+
   // Gens liés au décor : bancs, terrasses, kiosques, motos garées, pirogues.
   const HOMMES: NomModele[] = ['homme', 'homme', 'casquette', 'boubou', 'ancien', 'cadre', 'conducteur'], FEMMES: NomModele[] = ['dame', 'jeune', 'mere', 'aieule', 'dame'];
   const ASSIS = { h: ['h.assis', 'h.assis', 'h.assisRegarde'], f: ['f.assis', 'f.assis', 'f.assiseRegarde'] } as const;
