@@ -45,7 +45,9 @@ npm run dev
 | `src/monde/troncons.ts` | Découpe le décor en carrés et masque ce qui est loin |
 | `src/personnages/peuplement.ts` | Qui se trouve où : étals, clients, groupes, trajets à pied ; aucune dépendance à three.js |
 | `src/personnages/index.ts` | Vie des personnages : horaires, marche, écart devant la moto |
-| `src/personnages/foule.ts` | Dessine toute la foule en quelques appels, animée par la carte graphique |
+| `src/personnages/garderobe.ts` | Tire au sort chaque personne : corps, tête, habits, accessoires, corpulence |
+| `src/personnages/tissus.ts` | Motifs de pagne et de chemise, couleurs, teints |
+| `src/personnages/foule.ts` | Dessine toute la foule en peu d'appels, animée par la carte graphique |
 | `src/personnages/conducteur.ts` | Conducteur dont les mains et les pieds suivent la moto |
 | `galerie.html` | Voir chaque personnage de près : `npm run dev`, puis `/galerie.html` |
 | `outils/personnages/` | Fabrique les personnages ; voir son README |

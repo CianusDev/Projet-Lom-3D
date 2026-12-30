@@ -2,13 +2,14 @@
  * Qui se trouve où dans le quartier : marchandes derrière leur étal, clients, groupes, passants.
  * Aucune dépendance à three.js. Les emplacements sont inventés, calculés à partir du plan.
  */
-import { DEPART, ETALS, marge, margeFacades, RUES, surRue, ZONE, type Rue } from '../monde/plan';
+import { DEPART, ETALS, marge, margeFacades, RUES, surRue, type Rue } from '../monde/plan';
 import { hasard } from '../outils';
-import type { NomClip, NomModele } from './donnees';
+import type { NomClip } from './donnees';
+import { groupe, type NomModele } from './garderobe';
 
 export interface Fixe {
   modele: NomModele;
-  /** Rang parmi les tenues du modèle. */
+  /** Graine de l'allure : deux numéros différents donnent deux personnes différentes. */
   tenue: number;
   x: number;
   z: number;
@@ -19,7 +20,14 @@ export interface Fixe {
   /** Cherche un zém : appelle quand la moto approche. */
   client?: boolean;
   assis?: boolean;
+  /** Numéro du groupe qui cause ensemble : ils parlent, écoutent et rient chacun leur tour. */
+  groupe?: number;
+  /** Enfants qui se courent après, en rond autour de (x, z). */
+  ronde?: { rayon: number; angle: number };
 }
+
+/** Femme ou petite fille : leurs animations commencent par f ou p. */
+const dame = (m: NomModele) => groupe(m) === 'f';
 
 /** Boucle de trottoir : aller d'un côté de la rue, retour de l'autre. */
 export interface Boucle { p: { x: number; z: number }[]; cumul: number[]; longueur: number; poids: number }
@@ -119,28 +127,62 @@ export function surBoucle(b: Boucle, d: number): { x: number; z: number; cap: nu
   return { x: a.x + (c.x - a.x) * t, z: a.z + (c.z - a.z) * t, cap: capVers(c.x - a.x, c.z - a.z) };
 }
 
+/** Range des points par case, pour trouver les voisins sans parcourir tout le quartier. */
+class Cases<X extends { x: number; z: number }> {
+  private readonly m = new Map<number, X[]>();
+  constructor(private readonly cote: number) {}
+  private cle(i: number, k: number): number {
+    return (i + 32768) * 65536 + k + 32768;
+  }
+  ajouter(p: X): void {
+    const c = this.cle(Math.floor(p.x / this.cote), Math.floor(p.z / this.cote));
+    const l = this.m.get(c);
+    if (l) l.push(p); else this.m.set(c, [p]);
+  }
+  /** Vrai si `f` l'est pour un point des neuf cases voisines. */
+  un(x: number, z: number, f: (p: X) => boolean): boolean {
+    const i = Math.floor(x / this.cote), k = Math.floor(z / this.cote);
+    for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (this.m.get(this.cle(i + a, k + b))?.some(f)) return true;
+    return false;
+  }
+}
+
 function installer(): void {
   const r = hasard(228);
-  const rang = () => Math.floor(r() * 12);
-  const libre = (x: number, z: number, m = 0.35) => marge(x, z) > m && FIXES.every((f) => Math.hypot(f.x - x, f.z - z) > 0.7);
+  const graine = () => 1 + Math.floor(r() * 1e6);
+  const parmi = <X>(...l: X[]): X => l[Math.floor(r() * l.length)]!;
+  const places = new Cases<Fixe>(1);
+  const poser = (f: Omit<Fixe, 'tenue'>) => {
+    const complet = { ...f, tenue: graine() };
+    FIXES.push(complet);
+    places.ajouter(complet);
+  };
+  const libre = (x: number, z: number, m = 0.35) => marge(x, z) > m && !places.un(x, z, (f) => Math.hypot(f.x - x, f.z - z) < 0.7);
 
   for (const e of ETALS) {
     const s = Math.sin(e.angle), c = Math.cos(e.angle);
     // Repère de l'étal : u le long de la table, v vers la rue.
     const en = (u: number, v: number) => ({ x: e.x + c * u + s * v, z: e.z - s * u + c * v });
     const versRue = capVers(s, c);
-    if (r() < 0.86) {
-      const t = r();
-      const assis = t > 0.78;
-      const p = en(-0.35, assis ? -0.82 : -0.74);
-      FIXES.push({ modele: 'marchande', tenue: rang(), ...p, cap: versRue, quand: 'marche', assis, clip: assis ? 'f.assis' : t < 0.55 ? 'f.vend' : t < 0.68 ? 'f.parle' : 'f.attente' });
-      if (assis) TABOURETS.push({ ...p, cap: versRue });
-      if (r() < 0.3) {
-        const q = en(-0.25 + r() * 0.5, 0.98);
-        const modele = (['jeune', 'homme', 'mere', 'casquette', 'boubou'] as const)[Math.floor(r() * 5)]!;
-        const f = modele === 'jeune' || modele === 'mere';
-        if (libre(q.x, q.z, -0.35)) FIXES.push({ modele, tenue: rang(), ...q, cap: versRue + Math.PI, quand: 'marche', clip: f ? (r() < 0.5 ? 'f.parle' : 'f.attente') : r() < 0.5 ? 'h.parle' : 'h.attente' });
-      }
+    if (r() > 0.86) continue;
+    // Le marché est surtout tenu par des femmes ; quelques hommes vendent aussi.
+    const homme = r() < 0.13, t = r(), assis = !homme && t > 0.78;
+    const p = en(-0.35, assis ? -0.82 : -0.74);
+    const g = homme ? 'h' : 'f';
+    poser({
+      modele: homme ? parmi('homme', 'casquette', 'homme') : r() < 0.88 ? 'marchande' : 'aieule', ...p, cap: versRue, quand: 'marche', assis,
+      clip: assis ? 'f.assis' : t < 0.55 ? `${g}.vend` : t < 0.68 ? `${g}.parle` : `${g}.attente`,
+    });
+    if (assis) TABOURETS.push({ ...p, cap: versRue });
+    if (r() < 0.42) {
+      const q = en(-0.25 + r() * 0.5, 0.98);
+      const modele = parmi<NomModele>('jeune', 'dame', 'mere', 'homme', 'dame', 'casquette', 'boubou', 'ancien', 'aieule');
+      if (libre(q.x, q.z, -0.35)) poser({ modele, ...q, cap: versRue + Math.PI, quand: 'marche', clip: `${dame(modele) ? 'f' : 'h'}.${parmi('parle', 'discute', 'attente')}` });
+    }
+    // Un enfant de la marchande reste parfois près de l'étal.
+    if (!homme && r() < 0.1) {
+      const q = en(0.75, -0.8), modele = parmi<NomModele>('garcon', 'fille');
+      if (margeFacades(q.x, q.z) > 0.1 && libre(q.x, q.z, -0.35)) poser({ modele, ...q, cap: versRue + 0.5, quand: 'marche', clip: `${modele === 'garcon' ? 'g' : 'p'}.attente` });
     }
   }
 
@@ -153,29 +195,56 @@ function installer(): void {
       const c = r() < 0.5 ? 1 : -1;
       const x = s.x - s.dz * c * (rue.demi + 0.25), z = s.z + s.dx * c * (rue.demi + 0.25);
       if (!libre(x, z) || Math.hypot(x - DEPART.x, z - DEPART.z) < 6) continue;
-      const modele = (['homme', 'jeune', 'casquette', 'mere', 'boubou'] as const)[Math.floor(r() * 5)]!;
-      FIXES.push({ modele, tenue: rang(), x, z, cap: capVers(s.dz * c, -s.dx * c), clip: modele === 'jeune' || modele === 'mere' ? 'f.attente' : 'h.attente', quand: 'rue', client: true });
+      const modele = parmi<NomModele>('homme', 'jeune', 'casquette', 'dame', 'boubou', 'cadre', 'mere', 'jeune', 'ancien');
+      poser({ modele, x, z, cap: capVers(s.dz * c, -s.dx * c), clip: dame(modele) ? 'f.attente' : 'h.attente', quand: 'rue', client: true });
     }
   });
 
-  // Petits groupes qui causent : sur le parvis de la cathédrale et au hasard des rues.
-  const groupe = (x: number, z: number, n: number) => {
+  // Petits groupes : sur le parvis de la cathédrale et le long des rues.
+  let numero = 0;
+  const groupeEn = (x: number, z: number, n: number) => {
     const a0 = r() * 6.28;
+    const milieu = r();
+    numero++;
     for (let i = 0; i < n; i++) {
-      const a = a0 + (i / n) * 2 * Math.PI, gx = x + Math.sin(a) * 0.75, gz = z + Math.cos(a) * 0.75;
+      const a = a0 + (i / n) * 2 * Math.PI, ray = n > 3 ? 0.9 : 0.72, gx = x + Math.sin(a) * ray, gz = z + Math.cos(a) * ray;
       if (!libre(gx, gz)) continue;
-      const modele = (['homme', 'boubou', 'jeune', 'homme', 'mere'] as const)[Math.floor(r() * 5)]!;
-      const g = modele === 'jeune' || modele === 'mere' ? 'f' : 'h';
-      FIXES.push({ modele, tenue: rang(), x: gx, z: gz, cap: a, clip: i % 2 ? `${g}.attente` : `${g}.parle`, quand: 'rue' });
+      const modele = milieu < 0.2 ? parmi<NomModele>('boubou', 'ancien', 'boubou')
+        : milieu < 0.4 ? parmi<NomModele>('dame', 'aieule', 'mere', 'dame')
+        : milieu < 0.6 ? parmi<NomModele>('conducteur', 'conducteur', 'homme')
+        : parmi<NomModele>('homme', 'jeune', 'casquette', 'jeune', 'cadre', 'dame');
+      poser({ modele, x: gx, z: gz, cap: a, clip: `${dame(modele) ? 'f' : 'h'}.ecoute`, quand: 'rue', groupe: numero });
     }
   };
-  groupe(98, 50, 4);
-  groupe(94.5, 46, 3);
-  for (let k = 0, n = 0; k < 900 && n < 16; k++) {
-    const x = ZONE.x0 + r() * (ZONE.x1 - ZONE.x0), z = ZONE.z0 + r() * (ZONE.z1 - ZONE.z0);
+  const ronde = (x: number, z: number) => {
+    const n = 2 + Math.floor(r() * 2);
+    for (let i = 0; i < n; i++) {
+      const modele = parmi<NomModele>('garcon', 'fille', 'garcon', 'ecolier');
+      poser({ modele, x, z, cap: 0, clip: groupe(modele) === 'g' ? 'g.court' : 'p.court', quand: 'rue', ronde: { rayon: 1.25, angle: i * 1.15 } });
+    }
+  };
+  groupeEn(98, 50, 4);
+  groupeEn(94.5, 46, 3);
+  const chaussees = new Cases<{ x: number; z: number; demi: number }>(9);
+  const longueurs = RUES.map(longueur);
+  for (const q of RUES) for (let d = 0; ; d += 3) {
+    const s = surRue(q, d);
+    if (!s) break;
+    chaussees.ajouter({ x: s.x, z: s.z, demi: q.demi });
+  }
+  const total = longueurs.reduce((a, b) => a + b, 0);
+  const voulus = Math.round(total / 90);
+  for (let k = 0, n = 0; k < voulus * 30 && n < voulus; k++) {
+    let t = r() * total;
+    const i = Math.max(0, longueurs.findIndex((l) => (t -= l) <= 0));
+    const rue = RUES[i]!, s = surRue(rue, r() * longueurs[i]!);
+    if (!s) continue;
+    const cote = (r() < 0.5 ? 1 : -1) * (rue.demi + 1.5 + r() * 3);
+    const x = s.x - s.dz * cote, z = s.z + s.dx * cote;
     const m = marge(x, z);
-    if (m < 1.1 || m > 2.4 || RUES.some((q) => { for (let d = 0; ; d += 4) { const s = surRue(q, d); if (!s) return false; if (Math.hypot(s.x - x, s.z - z) < q.demi + 1.2) return true; } })) continue;
-    groupe(x, z, 2 + Math.floor(r() * 2));
+    if (m < 1.1 || chaussees.un(x, z, (p) => Math.hypot(p.x - x, p.z - z) < p.demi + 1.2)) continue;
+    if (places.un(x, z, () => true)) continue;
+    if (m > 1.75 && r() < 0.35) ronde(x, z); else groupeEn(x, z, 2 + Math.floor(r() * 2.4));
     n++;
   }
 }

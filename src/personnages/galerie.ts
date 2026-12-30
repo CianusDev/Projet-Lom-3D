@@ -4,18 +4,21 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { ModeleMoto } from '../moto/modele';
 import { nouvelEtat } from '../moto/physique';
 import { Conducteur } from './conducteur';
-import { chargerDonnees, chargerTenues, TENUES, type NomClip, type NomModele } from './donnees';
+import { chargerDonnees, chargerPeaux, type NomClip } from './donnees';
+import type { NomModele } from './garderobe';
 import { Foule } from './foule';
 
-const SCENES: { nom: string; gens: [NomModele, NomClip, number][]; moto?: boolean }[] = [
+/** Chaque scène tire de nouvelles allures : « Autres personnes » en montre d'autres à l'infini. */
+const SCENES: { nom: string; gens: [NomModele, NomClip][]; moto?: boolean }[] = [
   { nom: 'Conducteur', gens: [], moto: true },
-  { nom: 'Marchandes', gens: [['marchande', 'f.vend', 0], ['marchande', 'f.parle', 1], ['marchande', 'f.assis', 2]] },
-  { nom: 'Porteuses', gens: [['porteuse', 'f.porte', 1], ['porteuse', 'f.porteAttente', 2], ['porteuse', 'f.porte', 0]] },
-  { nom: 'Mères', gens: [['mere', 'f.marche', 0], ['mere', 'f.attente', 1]] },
-  { nom: 'Clients', gens: [['homme', 'h.appelle', 0], ['jeune', 'f.appelle', 0], ['casquette', 'h.telephone', 1]] },
-  { nom: 'Passants', gens: [['homme', 'h.marche', 1], ['homme', 'h.flane', 3], ['jeune', 'f.marche', 1], ['casquette', 'h.marche', 2], ['homme', 'h.parle', 4]] },
-  { nom: 'Vendeur de glaces', gens: [['glacier', 'h.pousse', 0]] },
-  { nom: 'Boubous', gens: [['boubou', 'h.attente', 0], ['boubou', 'h.marche', 1], ['boubou', 'h.assis', 0]] },
+  { nom: 'Hommes', gens: [['homme', 'h.marche'], ['homme', 'h.discute'], ['casquette', 'h.rit'], ['homme', 'h.cool'], ['homme', 'h.message'], ['casquette', 'h.flane'], ['homme', 'h.regarde'], ['cadre', 'h.presse']] },
+  { nom: 'Femmes', gens: [['jeune', 'f.marche'], ['dame', 'f.discute'], ['jeune', 'f.message'], ['jeune', 'f.cheveux'], ['dame', 'f.lent'], ['jeune', 'f.rit'], ['jeune', 'f.cool'], ['dame', 'f.ecoute']] },
+  { nom: 'Marchandes', gens: [['marchande', 'f.vend'], ['marchande', 'f.parle'], ['marchande', 'f.vend'], ['marchande', 'f.attente'], ['marchande', 'f.anime'], ['marchande', 'f.vend']] },
+  { nom: 'Porteuses', gens: [['porteuse', 'f.porte'], ['porteuse', 'f.porteAttente'], ['porteuse', 'f.porte'], ['porteuse', 'f.porte'], ['porteuse', 'f.porteAttente'], ['porteuse', 'f.porte']] },
+  { nom: 'Mères et enfants', gens: [['mere', 'f.marche'], ['garcon', 'g.court'], ['mere', 'f.attente'], ['ecoliere', 'p.marche'], ['ecolier', 'g.marche'], ['fille', 'p.rit'], ['garcon', 'g.danse']] },
+  { nom: 'Anciens', gens: [['ancien', 'h.lent'], ['boubou', 'h.discute'], ['ancien', 'h.attente'], ['aieule', 'f.lent'], ['boubou', 'h.ecoute'], ['aieule', 'f.attente']] },
+  { nom: 'Zémidjans', gens: [['conducteur', 'h.attente'], ['conducteur', 'h.discute'], ['conducteur', 'h.court'], ['conducteur', 'h.gratte'], ['conducteur', 'h.saute'], ['conducteur', 'h.telephone']] },
+  { nom: 'Vendeur de glaces', gens: [['glacier', 'h.pousse']] },
 ];
 
 async function lancer(): Promise<void> {
@@ -46,27 +49,32 @@ async function lancer(): Promise<void> {
   const donnees = await chargerDonnees();
   const foule = new Foule(donnees);
   foule.niveau = 'eleve';
-  foule.habiller(await chargerTenues(1024));
+  foule.habiller(await chargerPeaux(640));
   scene.add(foule.racine);
   const moto = new ModeleMoto();
-  moto.accueillir(await Conducteur.charger(donnees));
+  moto.accueillir(new Conducteur(donnees, foule));
   scene.add(moto.racine);
   const etat = nouvelEtat();
   etat.x = etat.z = 0;
   etat.cap = 0;
 
   const nav = document.querySelector('#choix')!;
-  let fixe = false;
+  let fixe = false, actuelle = 0;
   const montrer = (i: number) => {
     const s = SCENES[i]!;
     foule.personnes.length = 0;
-    s.gens.forEach(([modele, clip, t], k) => foule.ajouter({ modele, clip, tenue: TENUES[modele][t % TENUES[modele].length]!, x: (k - (s.gens.length - 1) / 2) * -1.05, z: 0, cap: 0 }));
+    const file = Math.min(4, s.gens.length);
+    s.gens.forEach(([modele, clip], k) => {
+      const derriere = k >= file, n = derriere ? s.gens.length - file : file;
+      foule.ajouter({ modele, clip, tenue: 1 + Math.floor(Math.random() * 1e6), x: ((k % file) - (n - 1) / 2) * -1.05, z: derriere ? 1.5 : 0, cap: 0 });
+    });
     moto.racine.visible = !!s.moto;
-    const large = Math.max(1.9, s.gens.length * 1.05 + 0.4);
+    const large = Math.max(1.9, file * 1.05 + 0.5);
     const d = Math.max(4.4, large / (2 * Math.tan((16 * Math.PI) / 180) * camera.aspect));
     orbite.target.set(0, s.moto ? 0.95 : 1.02, 0);
     const biais = s.moto || s.gens[0]?.[0] === 'glacier';
     camera.position.set(biais ? -d * 0.72 : -d * 0.12, 1.5, biais ? -d * 0.8 : -d);
+    actuelle = i;
     nav.querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
   };
   SCENES.forEach((s, i) => {
@@ -75,6 +83,11 @@ async function lancer(): Promise<void> {
     b.addEventListener('click', () => montrer(i));
     nav.append(b);
   });
+  const autres = document.createElement('button');
+  autres.textContent = 'Autres personnes ↻';
+  autres.className = 'autres';
+  autres.addEventListener('click', () => montrer(actuelle || 1));
+  nav.append(autres);
   const redimensionner = () => {
     rendu.setSize(innerWidth, innerHeight, false);
     camera.aspect = innerWidth / innerHeight;
@@ -92,7 +105,7 @@ async function lancer(): Promise<void> {
     rendu.render(scene, camera);
   };
   rendu.setAnimationLoop((t: number) => {
-    if (!fixe) image(Math.min(0.1, (t - avant) / 1000));
+    if (!fixe) image(Math.max(0, Math.min(0.1, (t - avant) / 1000)));
     avant = t;
   });
   if (import.meta.env.DEV) Object.assign(window, { galerie: { montrer, foule, camera, orbite, etat, moto, rendu, image, figer: () => (fixe = true) } });

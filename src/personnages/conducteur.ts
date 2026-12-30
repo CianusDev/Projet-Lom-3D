@@ -1,6 +1,9 @@
 /** Le conducteur du zémidjan : un vrai personnage, dont les mains et les pieds suivent la moto. */
 import * as THREE from 'three';
-import { chargerTenue, ECHELLE_POS, OS, PARENTS, REPOS, TENUES, type Donnees } from './donnees';
+import { ECHELLE_POS, imageDe, OS, PARENTS, REPOS, type Donnees } from './donnees';
+import { FORME_PARS, SOMMET_COULEUR, type Foule } from './foule';
+import { composer } from './garderobe';
+import { COULEUR_PARS } from './tissus';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const O = REPOS.h.map((p) => V(...p));
@@ -39,31 +42,47 @@ export class Conducteur {
   private readonly rot = OS.map(() => new THREE.Quaternion());
   private readonly pos = OS.map(() => new THREE.Vector3());
 
-  static async charger(donnees: Donnees): Promise<Conducteur> {
-    return new Conducteur(donnees, await chargerTenue(TENUES.conducteur[0]!));
-  }
-
-  private constructor(donnees: Donnees, tenue: THREE.Texture) {
-    const s = donnees.geometrie('conducteur', 0);
-    const g = new THREE.BufferGeometry();
-    g.setIndex(s.index);
-    const p = s.attributes.position!;
-    const n = p.count;
-    const pos = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) pos[i * 3 + k] = p.getComponent(i, k) * ECHELLE_POS;
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    for (const a of ['normal', 'uv', 'color']) g.setAttribute(a, s.attributes[a]!);
-    g.setAttribute('skinIndex', s.attributes.aOs!);
-    g.setAttribute('skinWeight', s.attributes.aPoids!);
-    const mesh = new THREE.SkinnedMesh(g, new THREE.MeshStandardMaterial({ map: tenue, vertexColors: true, roughness: 0.82 }));
+  /** `foule` prête ses étoffes : le conducteur à pied et sur la moto porte exactement la même tenue. */
+  constructor(donnees: Donnees, foule: Foule, tenue = 0) {
+    const allure = composer('conducteur', tenue);
     this.os = OS.map(() => new THREE.Bone());
-    // Les os sont tous enfants directs du maillage : la hiérarchie est calculée dans `enchainer`.
-    mesh.add(...this.os);
-    mesh.bind(new THREE.Skeleton(this.os, OS.map(() => new THREE.Matrix4())), new THREE.Matrix4());
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
+    const squelette = new THREE.Skeleton(this.os, OS.map(() => new THREE.Matrix4()));
+    const matiere = new THREE.MeshStandardMaterial({ roughness: 0.82 });
+    matiere.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, foule.couleurs);
+      s.vertexShader = s.vertexShader
+        .replace('#include <common>', `#include <common>\nattribute vec4 aCoul; attribute vec4 aCorps; attribute float aImage;\n${FORME_PARS}${SOMMET_COULEUR}`)
+        .replace('#include <begin_vertex>', 'float matiere = floor(aCoul.a * 255. + .5); vec3 transformed = former(position, matiere, aCorps); vUvPiece = vec3(uv, aImage); vCoul = aCoul.rgb; vMatiere = matiere; vLook = aLook;');
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', `#include <common>\n${COULEUR_PARS}`)
+        .replace('#include <map_fragment>', 'diffuseColor.rgb *= couleurPiece();');
+    };
+    for (const { nom, accent } of allure.pieces) {
+      const s = donnees.geometrie(nom, 2);
+      // Une seule « instance » : les réglages de la personne valent pour tous les sommets.
+      const g = new THREE.InstancedBufferGeometry();
+      g.instanceCount = 1;
+      g.setIndex(s.index);
+      const p = s.attributes.position!;
+      const pos = new Float32Array(p.count * 3);
+      for (let i = 0; i < p.count; i++) for (let k = 0; k < 3; k++) pos[i * 3 + k] = p.getComponent(i, k) * ECHELLE_POS;
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      for (const a of ['normal', 'uv', 'aCoul']) g.setAttribute(a, s.attributes[a]!);
+      g.setAttribute('skinIndex', s.attributes.aOs!);
+      g.setAttribute('skinWeight', s.attributes.aPoids!);
+      const fixe = (nom: string, v: number[]) => g.setAttribute(nom, new THREE.InstancedBufferAttribute(new Float32Array(v), v.length));
+      fixe('aLook', [allure.haut, allure.bas, accent, allure.teinte]);
+      fixe('aCorps', [...allure.corps, allure.coiffe]);
+      fixe('aImage', [imageDe(nom)]);
+      const mesh = new THREE.SkinnedMesh(g, matiere);
+      // Les os sont tous enfants directs de la racine : la hiérarchie est calculée dans `enchainer`.
+      mesh.bind(squelette, new THREE.Matrix4());
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      this.racine.add(mesh);
+    }
+    this.racine.add(...this.os);
     this.racine.rotation.y = Math.PI;
-    this.racine.add(mesh);
   }
 
   private enchainer(i: number): void {

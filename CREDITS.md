@@ -45,8 +45,9 @@ Maillages, visages et mouvements : [Microsoft Rocketbox Avatar Library](https://
 
 | Élément | Avatars ou animations d'origine |
 |---|---|
-| Hommes | Male_Adult_11, 12 et 15, Construction_Male_03 |
-| Femmes | Female_Party_02, Female_Adult_11, Business_Female_01 |
-| Mouvements | marche, attente, discussion, téléphone, assise, signe, dans `Assets/Animations` |
+| Hommes | Male_Adult_01, 08, 09, 11, 12, 14 et 15, Construction_Male_03, Wood_Male_01, Business_Male_05, Sports_Male_02 |
+| Femmes | Female_Party_02, Female_Adult_08, 11 et 17, Business_Female_01, Medical_Female_01, Pilot_Female_02 |
+| Enfants | Male_Child_02, Female_Child_02 |
+| Mouvements | marches, courses, attentes, discussions, rires, téléphone, danse, positions assises et accroupies, dans `Assets/Animations` |
 
-Modifications : modèles allégés et recomposés, habits et teints repeints, motifs de pagne dessinés par le code, ajout de pagnes, foulards, bassine, casque, casquettes et chariot. Les gestes de vente, de portage, de conduite et d'appel d'un zém sont ajoutés par le code.
+Modifications : modèles allégés et recomposés, couleurs d'origine retirées, tissus et teints calculés par le jeu, motifs dessinés par le code, ajout de pagnes, foulards, chapeaux, sacs, bassines, plateaux, casque et chariot. Les gestes de vente, de portage, de conduite, de saut, de montée sur la moto et d'appel d'un zém sont ajoutés par le code.
