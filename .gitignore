@@ -5,3 +5,4 @@ dist-page-unique
 .DS_Store
 donnees_lome/
 dist-galerie
+__pycache__/
