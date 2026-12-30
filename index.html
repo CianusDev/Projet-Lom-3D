@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Projet Lomé 3D</title>
+    <meta name="claude:search" content="Prototype de jeu 3D dans le navigateur. On conduit une moto de zémidjan dans une rue fictive de 200 mètres inspirée de Lomé, au clavier ou au tactile. Jeu de conduite de moto, moto-taxi, motorbike driving game." />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#12805c" />
+  </head>
+  <body>
+    <canvas id="jeu" aria-label="Vue 3D de la rue"></canvas>
+
+    <main id="accueil">
+      <div class="enseigne">
+        <h1>Projet Lomé 3D</h1>
+        <p>Prototype de conduite</p>
+      </div>
+      <p id="panne" hidden>La 3D ne démarre pas sur ce navigateur. Essaie avec une version récente de Chrome, Firefox ou Safari.</p>
+      <button id="demarrer" type="button">Prendre la moto</button>
+      <dl class="clavier">
+        <div><dt>↑ ou Z</dt><dd>Accélérer</dd></div>
+        <div><dt>↓ ou S</dt><dd>Freiner, puis reculer</dd></div>
+        <div><dt>← → ou Q D</dt><dd>Tourner</dd></div>
+        <div><dt>C</dt><dd>Changer de vue</dd></div>
+        <div><dt>R</dt><dd>Revenir au départ</dd></div>
+      </dl>
+      <p class="doigts">Glisse le pouce gauche pour tourner. Gaz et frein sont sous le pouce droit.</p>
+    </main>
+
+    <div id="tableau">
+      <svg viewBox="0 0 120 72" aria-hidden="true">
+        <path d="M12 62 A48 48 0 0 1 108 62" pathLength="100" />
+        <path id="arc" d="M12 62 A48 48 0 0 1 108 62" pathLength="100" />
+      </svg>
+      <output id="vitesse">0</output><span>km/h</span>
+    </div>
+
+    <div id="outils">
+      <button id="vue" type="button">Vue</button>
+      <button id="replacer" type="button">Départ</button>
+      <details>
+        <summary>Qualité</summary>
+        <fieldset>
+          <legend>Qualité de l’image</legend>
+          <label><input type="radio" name="qualite" value="bas" />Bas</label>
+          <label><input type="radio" name="qualite" value="moyen" />Moyen</label>
+          <label><input type="radio" name="qualite" value="eleve" />Élevé</label>
+          <p id="fluidite"></p>
+        </fieldset>
+      </details>
+    </div>
+
+    <div id="tactile">
+      <div id="direction"><div class="rail"><i id="curseur"></i></div></div>
+      <button id="frein" type="button">Frein</button>
+      <button id="gaz" type="button">Gaz</button>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

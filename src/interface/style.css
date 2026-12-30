@@ -1,0 +1,108 @@
+/* Esprit des enseignes peintes : aplats francs, lettres épaisses, double filet. */
+:root {
+  --vert: #12805c;
+  --jaune: #ffd640;
+  --creme: #fff6dc;
+  --encre: #1d1712;
+  --lettres: "Arial Narrow", "Roboto Condensed", "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #cbb692; overscroll-behavior: none; }
+body {
+  font: 600 16px/1.4 var(--lettres);
+  color: var(--creme);
+  -webkit-user-select: none; user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#jeu { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+button, summary { font: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--jaune); outline-offset: 3px; }
+
+#accueil {
+  position: fixed; inset: 0 auto 0 0; width: min(430px, 100%);
+  padding: max(28px, env(safe-area-inset-top)) 32px max(28px, env(safe-area-inset-bottom)) max(32px, env(safe-area-inset-left));
+  display: flex; flex-direction: column; justify-content: center; gap: 20px;
+}
+.enseigne {
+  background: var(--vert); padding: 22px 24px 18px; border: 4px solid var(--jaune);
+  box-shadow: 0 0 0 5px var(--vert), 0 14px 30px rgb(30 15 0 / .35);
+}
+h1 { margin: 0; font-size: clamp(38px, 11vw, 50px); line-height: 1; font-weight: 900; letter-spacing: -.01em; color: var(--jaune); text-shadow: 3px 3px 0 rgb(0 0 0 / .3); }
+.enseigne p { margin: 10px 0 0; font: italic 700 19px/1.2 Georgia, serif; }
+#demarrer {
+  min-height: 60px; border: 0; background: #c9321f; color: #fff; font-size: 24px; font-weight: 900;
+  box-shadow: 0 5px 0 #7f1b10;
+}
+#demarrer:hover { background: #db3c27; }
+#demarrer:active { transform: translateY(4px); box-shadow: 0 1px 0 #7f1b10; }
+.clavier, .doigts, #panne { margin: 0; padding: 14px 18px; background: rgb(29 23 18 / .82); }
+.clavier div { display: flex; gap: 12px; padding: 3px 0; }
+dt { flex: 0 0 108px; color: var(--jaune); }
+dd { margin: 0; }
+.doigts { display: none; }
+.tactile .clavier { display: none; }
+.tactile .doigts { display: block; }
+
+#tableau, #outils, #tactile { position: fixed; opacity: 0; visibility: hidden; transition: opacity .3s; }
+.en-jeu :is(#tableau, #outils) { opacity: 1; visibility: visible; }
+.en-jeu #accueil { opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s; }
+
+#tableau {
+  right: max(20px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom));
+  width: 148px; padding: 12px 12px 8px; background: rgb(29 23 18 / .78); text-align: center; pointer-events: none;
+}
+#tableau svg { display: block; width: 100%; fill: none; stroke-width: 9; }
+#tableau path { stroke: rgb(255 246 220 / .2); }
+#tableau #arc { stroke: var(--jaune); stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset .12s linear; }
+#vitesse { display: block; margin-top: -46px; font-size: 42px; line-height: 1; font-weight: 900; font-variant-numeric: tabular-nums; }
+#tableau span { font-size: 14px; }
+
+#outils { z-index: 2; top: max(14px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); display: flex; gap: 8px; align-items: flex-start; }
+#outils > button, summary {
+  min-height: 44px; padding: 0 16px; border: 0; background: rgb(29 23 18 / .78); color: var(--creme);
+  display: flex; align-items: center; list-style: none;
+}
+summary::-webkit-details-marker { display: none; }
+#outils > button:hover, summary:hover { background: var(--vert); }
+details { position: relative; }
+fieldset { position: absolute; right: 0; top: 52px; width: 190px; margin: 0; border: 0; padding: 14px 16px; background: rgb(29 23 18 / .9); }
+legend { float: left; width: 100%; color: var(--jaune); padding: 0 0 4px; }
+label { display: flex; align-items: center; gap: 10px; min-height: 44px; clear: both; cursor: pointer; }
+input { width: 20px; height: 20px; accent-color: var(--jaune); }
+#fluidite { margin: 6px 0 0; font-variant-numeric: tabular-nums; }
+
+#tactile { inset: auto 0 0 0; height: 0; }
+.en-jeu.tactile #tactile { opacity: 1; visibility: visible; }
+#direction { position: absolute; left: 0; bottom: 0; width: 50vw; height: 60vh; touch-action: none; }
+.rail {
+  position: absolute; left: calc(26px + env(safe-area-inset-left)); bottom: calc(38px + env(safe-area-inset-bottom));
+  width: 156px; height: 68px; border-radius: 34px; background: rgb(29 23 18 / .5); border: 2px solid rgb(255 246 220 / .45);
+}
+#curseur {
+  position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px; border-radius: 50%;
+  background: var(--creme); transform: translateX(var(--x, 0)); opacity: .85;
+}
+.appui #curseur { background: var(--jaune); opacity: 1; }
+#gaz, #frein {
+  position: absolute; border-radius: 50%; border: 3px solid rgb(255 246 220 / .7); color: #fff; font-weight: 900; touch-action: none;
+}
+#gaz { right: calc(22px + env(safe-area-inset-right)); bottom: calc(26px + env(safe-area-inset-bottom)); width: 98px; height: 98px; font-size: 22px; background: rgb(18 128 92 / .8); }
+#frein { right: calc(130px + env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom)); width: 76px; height: 76px; font-size: 17px; background: rgb(201 50 31 / .8); }
+#gaz.appui, #frein.appui { filter: brightness(1.35); transform: scale(.95); }
+/* En tactile, le compteur passe en haut à gauche pour laisser la place aux pouces. */
+.tactile #tableau { right: auto; left: max(14px, env(safe-area-inset-left)); bottom: auto; top: max(14px, env(safe-area-inset-top)); width: 104px; padding: 8px 8px 6px; }
+.tactile #vitesse { font-size: 30px; margin-top: -33px; }
+@media (max-width: 420px) { #outils > button, summary { padding: 0 11px; } }
+@media (max-aspect-ratio: 1/1) {
+  #accueil { width: 100%; justify-content: flex-end; }
+  h1 { font-size: clamp(30px, 10vw, 50px); }
+}
+@media (max-height: 460px) {
+  label { min-height: 40px; }
+  #accueil { width: min(400px, 60%); gap: 12px; padding-block: 12px; }
+  .enseigne { padding: 14px 18px 12px; }
+  h1 { font-size: 34px; }
+  #demarrer { min-height: 50px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
