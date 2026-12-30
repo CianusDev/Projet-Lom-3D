@@ -235,8 +235,8 @@ function caisse(a: Assemblage, c: Carrosserie): void {
       for (const s of i ? [0] : cotes) {
         const largeur = i ? l * 1.55 : 0.5;
         a.boite('siege', s * l * 0.42, q.ceinture - 0.3, z - 0.24, largeur, 0.16, 0.5);
-        a.boite('siege', s * l * 0.42, q.ceinture + 0.02, z + 0.05, largeur, 0.62, 0.12, 0.14);
-        a.boite('siege', s * l * 0.42, q.ceinture + 0.4, z + 0.11, i ? largeur * 0.7 : 0.24, 0.16, 0.08, 0.14);
+        a.boite('siege', s * l * 0.42, q.ceinture + (i ? -0.05 : 0.02), z + 0.05, largeur, i ? 0.48 : 0.62, 0.12, 0.14);
+        if (!i) a.boite('siege', s * l * 0.42, q.ceinture + 0.4, z + 0.11, 0.24, 0.16, 0.08, 0.14);
       }
     });
   }
@@ -341,7 +341,7 @@ function berline(taxi = false): Assemblage {
       { z: 1.38, l: 0.84, bas: 0.22, ceinture: 0.96, toit: 0.98, lt: 0.72 }, { z: 1.42, l: 0.84, bas: 0.22, ceinture: 0.97 },
       { z: 2.08, l: 0.8, bas: 0.28, ceinture: 0.93 }, { z: 2.18, l: 0.74, bas: 0.36, ceinture: 0.86 },
     ],
-    montants: [0.2, 0.86], roues: [-1.3, 1.28], rayon: 0.3, portes: [-0.98, -0.7, 0.2, 0.96, 1.42], sieges: [0.28, 1.0], baguette: 0.55,
+    montants: [0.2, 0.86], roues: [-1.3, 1.28], rayon: 0.3, portes: [-0.98, -0.7, 0.2, 0.96, 1.42], sieges: [0.28, 0.92], baguette: 0.55,
   });
   a.boite('bas', 0, 0.42, -2.19, 1.5, 0.16, 0.12);
   a.boite('bas', 0, 0.44, 2.19, 1.5, 0.16, 0.12);
@@ -629,7 +629,7 @@ export function fabriquer(sorte: Sorte): Forme {
 
 /** Siège du conducteur, repère du véhicule ; null pour ceux qui ont une selle. */
 export const VOLANT: Partial<Record<Sorte, { x: number; y: number; z: number }>> = {
-  taxi: { x: -0.36, y: 0.12, z: 0.18 }, berline: { x: -0.36, y: 0.12, z: 0.18 }, compacte: { x: -0.35, y: 0.14, z: 0.16 },
-  break: { x: -0.38, y: 0.3, z: 0.12 }, quatreQuatre: { x: -0.39, y: 0.4, z: 0.08 }, camionnette: { x: -0.37, y: 0.3, z: -0.08 },
-  minibus: { x: -0.39, y: 0.42, z: -0.92 }, camion: { x: -0.4, y: 0.6, z: -1.72 }, triporteur: { x: 0, y: 0.26, z: -0.12 },
+  taxi: { x: -0.36, y: -0.16, z: 0.18 }, berline: { x: -0.36, y: -0.16, z: 0.18 }, compacte: { x: -0.35, y: -0.13, z: 0.16 },
+  break: { x: -0.38, y: 0.1, z: 0.12 }, quatreQuatre: { x: -0.39, y: 0.24, z: 0.08 }, camionnette: { x: -0.37, y: 0.08, z: -0.08 },
+  minibus: { x: -0.39, y: 0.3, z: -0.92 }, camion: { x: -0.4, y: 0.48, z: -1.72 }, triporteur: { x: 0, y: 0.16, z: -0.12 },
 };
