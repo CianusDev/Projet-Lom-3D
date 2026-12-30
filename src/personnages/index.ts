@@ -10,7 +10,7 @@ import { groupe, type Groupe, type NomModele } from './garderobe';
 import { Foule, type Personne } from './foule';
 import { BOUCLES, capVers, ESPACE, FIXES, surBoucle, TABOURETS, type Boucle, type Fixe } from './peuplement';
 
-const PASSANTS: Record<Niveau, number> = { bas: 26, moyen: 42, eleve: 64 };
+const PASSANTS: Record<Niveau, number> = { bas: 26, moyen: 46, eleve: 72 };
 /** Les passants vivent dans ce rayon autour du joueur ; plus loin, ils réapparaissent ailleurs. */
 const BULLE = 75;
 
@@ -102,6 +102,8 @@ export class Personnages {
   private tailleTenues = 0;
   private niveau: Niveau = 'moyen';
   private temps = 0;
+  /** Trottoirs proches du joueur, recalculés quand il a avancé. */
+  private ici: ReturnType<typeof alentours> & { x: number; z: number } = { x: NaN, z: NaN, morceaux: [], total: 0 };
 
   constructor(scene: THREE.Scene) {
     scene.add(this.racine);
@@ -167,11 +169,12 @@ export class Personnages {
 
   /** Remet un passant quelque part autour du joueur, hors de sa vue proche. */
   private placer(q: Passant, j: Joueur, debut: boolean, heure: number): boolean {
-    const total = BOUCLES.reduce((s, b) => s + b.poids, 0);
-    for (let essai = 0; essai < 24; essai++) {
+    if (!(Math.hypot(this.ici.x - j.x, this.ici.z - j.z) < 12)) this.ici = { x: j.x, z: j.z, ...alentours(j) };
+    const { morceaux, total } = this.ici;
+    for (let essai = 0; essai < 10 && morceaux.length; essai++) {
       let t = Math.random() * total;
-      const b = BOUCLES.find((x) => (t -= x.poids) <= 0) ?? BOUCLES[0]!;
-      const d = Math.random() * b.longueur;
+      const { b, points } = morceaux.find((x) => (t -= x.poids) <= 0) ?? morceaux[0]!;
+      const d = b.cumul[parmi(points)]!;
       const s = surBoucle(b, d);
       const l = Math.hypot(s.x - j.x, s.z - j.z);
       if (l > BULLE || l < (debut ? 4 : 42)) continue;
@@ -243,7 +246,7 @@ export class Personnages {
       p.cap = capVers(-Math.sin(s.angle), Math.cos(s.angle));
     }
     const vend = f.quand === 'marche' && !f.client;
-    if (l < 30 && f.modele !== 'marchande' && !(vend && f.assis)) {
+    if (l < 30 && f.modele !== 'marchande' && !f.assis) {
       const [ex, ez] = this.ecarter(p.x - x, p.z - z, x, z, dt);
       p.x = x + ex;
       p.z = z + ez;
@@ -275,7 +278,7 @@ export class Personnages {
       s.prochain = o.fin + Math.random();
       return;
     }
-    const clip = f.assis ? parmi(['f.assis', 'f.assis', 'f.assiseRegarde'] as const) : parmi(vend ? (f.clip.endsWith('vend') || f.modele === 'marchande' ? gestes.vend : gestes.parle) : gestes.attend);
+    const clip = f.gestes ? parmi(f.gestes) : f.assis ? parmi(['f.assis', 'f.assis', 'f.assiseRegarde'] as const) : parmi(vend ? (f.clip.endsWith('vend') || f.modele === 'marchande' ? gestes.vend : gestes.parle) : gestes.attend);
     foule.jouer(p, clip);
     s.prochain = this.temps + foule.duree(clip) * (1 + Math.floor(Math.random() * 2)) / p.cadence;
   }
@@ -353,6 +356,21 @@ export class Personnages {
     q.p.cap = Number.isNaN(q.p.cap) ? cap : tourner(q.p.cap, cap, dt * 5);
     q.p.y = Math.hypot(q.p.x - j.x, q.p.z - j.z) < 25 ? Math.max(-0.05, hauteurEn(q.p.x, q.p.z)) : 0;
   }
+}
+
+/** Parties des boucles situées dans la bulle du joueur. */
+function alentours(j: { x: number; z: number }) {
+  const morceaux: { b: Boucle; points: number[]; poids: number }[] = [];
+  let total = 0;
+  for (const b of BOUCLES) {
+    const points: number[] = [];
+    b.p.forEach((p, i) => { if (Math.abs(p.x - j.x) < BULLE && Math.hypot(p.x - j.x, p.z - j.z) < BULLE) points.push(i); });
+    if (!points.length) continue;
+    const poids = (b.poids * points.length) / b.p.length;
+    morceaux.push({ b, points, poids });
+    total += poids;
+  }
+  return { morceaux, total };
 }
 
 function tourner(a: number, b: number, k: number): number {

@@ -2,7 +2,7 @@
  * Qui se trouve où dans le quartier : marchandes derrière leur étal, clients, groupes, passants.
  * Aucune dépendance à three.js. Les emplacements sont inventés, calculés à partir du plan.
  */
-import { DEPART, ETALS, marge, margeFacades, RUES, surRue, type Rue } from '../monde/plan';
+import { DEPART, distancePlage, distancesSols, ETALS, marge, margeFacades, OBJETS, rivage, RUES, SORTES_OBJET, surRue, ZONE, type Rue } from '../monde/plan';
 import { hasard } from '../outils';
 import type { NomClip } from './donnees';
 import { groupe, type NomModele } from './garderobe';
@@ -24,6 +24,8 @@ export interface Fixe {
   groupe?: number;
   /** Enfants qui se courent après, en rond autour de (x, z). */
   ronde?: { rayon: number; angle: number };
+  /** Gestes propres à cette activité, joués tour à tour. */
+  gestes?: readonly NomClip[];
 }
 
 /** Femme ou petite fille : leurs animations commencent par f ou p. */
@@ -111,6 +113,16 @@ function tracer(): void {
     if (a.length === 1 && b.length === 1 && boucler([...a[0]!, ...[...b[0]!].reverse()], 2 * r.demi + 8)) continue;
     // Sinon, un aller-retour sur chaque morceau.
     for (const m of [...a, ...b]) boucler([...m, ...m.slice(1, -1).reverse()].map((q) => ({ ...q })), 6);
+  }
+  // Promeneurs de la plage : aller au bord de l'eau, retour plus haut sur le sable.
+  for (let x = ZONE.x0 + 20; x < ZONE.x1 - 80; x += 75) {
+    const bas = [], haut = [];
+    for (let u = 0; u <= 62; u += PAS) {
+      bas.push({ x: x + u, z: rivage(x + u) - 7 - Math.sin(u * 0.13) * 2 });
+      haut.push({ x: x + u, z: rivage(x + u) - 24 - Math.sin(u * 0.09 + x) * 5 });
+    }
+    const p = [...bas, ...haut.reverse()];
+    if (p.every((q) => marge(q.x, q.z) > ESPACE)) boucler(p, 30);
   }
 }
 
@@ -247,6 +259,63 @@ function installer(): void {
     if (m > 1.75 && r() < 0.35) ronde(x, z); else groupeEn(x, z, 2 + Math.floor(r() * 2.4));
     n++;
   }
+
+  // Gens liés au décor : bancs, terrasses, kiosques, motos garées, pirogues.
+  const HOMMES: NomModele[] = ['homme', 'homme', 'casquette', 'boubou', 'ancien', 'cadre', 'conducteur'], FEMMES: NomModele[] = ['dame', 'jeune', 'mere', 'aieule', 'dame'];
+  const ASSIS = { h: ['h.assis', 'h.assis', 'h.assisRegarde'], f: ['f.assis', 'f.assis', 'f.assiseRegarde'] } as const;
+  const asseoir = (p: { x: number; z: number }, cap: number, femme: number) => {
+    const g = r() < femme ? 'f' : 'h';
+    poser({ modele: parmi(...(g === 'f' ? FEMMES : HOMMES)), ...p, cap, clip: `${g}.assis`, quand: 'rue', assis: true, gestes: ASSIS[g] });
+  };
+  const debout = (p: { x: number; z: number }, cap: number, femme: number, espace = 0.3, travail = false) => {
+    if (!libre(p.x, p.z, espace)) return;
+    const g = r() < femme ? 'f' : 'h';
+    poser({ modele: parmi(...(g === 'f' ? FEMMES : HOMMES)), ...p, cap, clip: travail ? (g === 'f' ? 'f.accroupie' : 'h.accroupi') : `${g}.attente`, quand: 'rue', ...(travail ? { gestes: g === 'f' ? ['f.accroupie'] : ['h.accroupi'] } : {}) });
+  };
+  for (const o of OBJETS) {
+    const s = Math.sin(o.angle), c = Math.cos(o.angle);
+    // Repère de l'objet : v vers la rue.
+    const en = (u: number, v: number) => ({ x: o.x + c * u + s * v, z: o.z - s * u + c * v });
+    const versRue = capVers(s, c), nom = SORTES_OBJET[o.sorte];
+    if (nom === 'banc') {
+      for (const u of [-0.45, 0.4]) if (r() < 0.42) asseoir(en(u, 0), versRue + (r() - 0.5) * 0.5, 0.4);
+    } else if (nom === 'terrasse' || nom === 'paillote') {
+      const [rayon, a0] = nom === 'terrasse' ? [0.95, 0.35] : [1.1, 0.4];
+      if (r() < 0.2) continue;
+      for (let k = 0; k < 4; k++) if (r() < 0.55) {
+        const a = k * 1.571 + a0;
+        asseoir(en(Math.sin(a) * rayon, Math.cos(a) * rayon), o.angle + a, 0.3);
+      }
+    } else if (nom === 'kiosque') {
+      if (r() < 0.55) debout(en(-0.3 + r() * 0.6, 1.65), versRue + Math.PI, 0.5);
+    } else if (nom === 'couture') {
+      if (r() < 0.8) asseoir(en(0, -0.45), versRue, 0.45);
+    } else if (nom === 'bois' || nom === 'bassines' || nom === 'linge') {
+      const p = en((r() - 0.5) * 0.9, r() < 0.5 ? 1.05 : -1.05);
+      if (r() < 0.65) debout(p, capVers(o.x - p.x, o.z - p.z), 0.92, 0.12, nom !== 'linge');
+    } else if (nom === 'moto') {
+      if (r() < 0.2) debout(en((r() < 0.5 ? -1 : 1) * 0.95, 0.1), versRue + (r() - 0.5), 0.12, 0.08);
+    } else if (nom === 'pirogue') {
+      for (const u of [-1.6, 1.6]) for (const v of [-1.8, 1.2]) if (r() < 0.4) {
+        const p = en(u, v + r());
+        debout(p, capVers(o.x - p.x, o.z - p.z) + (r() - 0.5) * 0.6, 0.12, 0.12, r() < 0.4);
+      }
+    }
+  }
+  // Voisins sur le pas de leur porte, le long des maisons.
+  RUES.forEach((rue) => {
+    if (rue.demi > 6) return;
+    for (const cote of [-1, 1]) for (let d = 6 + r() * 14; ; d += 15 + r() * 24) {
+      const s = surRue(rue, d);
+      if (!s) break;
+      const nx = -s.dz * cote, nz = s.dx * cote;
+      let e = rue.demi + 0.5;
+      while (e < rue.demi + 8 && margeFacades(s.x + nx * (e + 0.3), s.z + nz * (e + 0.3)) > 0.42) e += 0.25;
+      const x = s.x + nx * e, z = s.z + nz * e, sol = distancesSols(x, z);
+      if (Math.max(sol.bitume, sol.paves, sol.terre) > -0.3 || distancePlage(x, z) > 0) continue;
+      debout({ x, z }, capVers(-nx, -nz) + (r() - 0.5) * 0.9, 0.5, 0.4);
+    }
+  });
 }
 
 tracer();
