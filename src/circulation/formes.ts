@@ -4,6 +4,7 @@
  * part de peinture (teintée par véhicule), lueur la nuit, feu de freinage, brillance.
  */
 import * as THREE from 'three';
+import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Sorte } from './trafic';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -11,7 +12,7 @@ type Matiere = readonly [couleur: number, peinture: number, lueur: number, frein
 const M = {
   peinture: [0xffffff, 1, 0, 0, 0.75],
   bas: [0x24262a, 0, 0, 0, 0.25],
-  verre: [0x141c22, 0, 0, 0, 1],
+  verre: [0x090d10, 0, 0, 0, 1],
   noir: [0x121315, 0, 0, 0, 0.35],
   pneu: [0x161616, 0, 0, 0, 0.05],
   chrome: [0xb9bdc0, 0, 0, 0, 0.95],
@@ -64,16 +65,21 @@ class Assemblage {
     this.ajouter(m, g);
   }
 
-  /** Facettes planes à partir de quadrilatères ou de triangles. */
+  private readonly tolerie = new Map<NomMatiere, number[]>();
+
+  /** Tôles et vitres : assemblées à la fin, pour adoucir les angles faibles et garder les arêtes franches. */
   faces(m: NomMatiere, liste: THREE.Vector3[][]): void {
-    const pts: number[] = [];
+    const pts = this.tolerie.get(m) ?? [];
+    this.tolerie.set(m, pts);
     for (const f of liste) for (let k = 2; k < f.length; k++) for (const q of [f[0]!, f[k - 1]!, f[k]!]) pts.push(q.x, q.y, q.z);
-    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-    g.computeVertexNormals();
-    this.ajouter(m, g);
   }
 
   geometrie(): THREE.BufferGeometry {
+    for (const [m, pts] of this.tolerie) {
+      const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      this.ajouter(m, toCreasedNormals(g, 0.62));
+    }
+    this.tolerie.clear();
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));

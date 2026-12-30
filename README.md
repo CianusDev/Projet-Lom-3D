@@ -2,7 +2,7 @@
 
 Un jeu 3D dans le navigateur où l'on incarne un conducteur de zémidjan dans un quartier de Lomé.
 
-**État : monde et design.** Une moto pilotable dans un premier morceau du vrai quartier du Grand Marché, avec étals, cycle jour/nuit, pluie et sons de rue. Ce qui est réel ou inventé est détaillé dans [docs/WORLD_LOME.md](docs/WORLD_LOME.md). Pas encore de circulation ni de mission.
+**État : monde vivant.** À pied ou à moto, au milieu de la circulation, dans un premier morceau du vrai quartier du Grand Marché, avec étals, cycle jour/nuit, pluie et sons de rue. Ce qui est réel ou inventé est détaillé dans [docs/WORLD_LOME.md](docs/WORLD_LOME.md). Pas encore de mission.
 
 ## Lancer le jeu
 
@@ -17,7 +17,7 @@ npm run dev
 
 | Commande | Effet |
 |---|---|
-| `npm test` | Teste la physique de la moto |
+| `npm test` | Teste la moto, la marche, la circulation et le quartier |
 | `npm run build` | Vérifie les types et crée le site dans `dist/` |
 | `npm run build:page-unique` | Met tout le jeu dans un seul fichier HTML |
 
@@ -25,14 +25,17 @@ npm run dev
 
 | Action | Clavier | Tactile |
 |---|---|---|
-| Accélérer | ↑ ou Z | Gaz |
-| Freiner, puis reculer | ↓, S ou Espace | Frein |
-| Tourner | ← → ou Q D | Glisser le pouce gauche |
+| Conduire ou marcher | Z Q S D ou flèches | Pouce gauche, Gaz, Frein |
+| Monter sur la moto, en descendre | F ou Entrée | Monter, Descendre |
+| Courir, sauter (à pied) | Maj, Espace | Courir, Sauter |
+| Freiner, puis reculer (à moto) | S ou Espace | Frein |
+| Regarder autour | Souris ; clic pour la capturer | Glisser à droite |
+| Grande carte, destination | G, puis clic | Toucher la mini-carte |
 | Klaxonner | H | Klaxon |
 | Couper le son | M | Son |
 | Lancer ou arrêter la pluie | P | Réglages |
 | Avancer d'une heure | T | Réglages |
-| Changer de vue | C | Vue |
+| Changer de vue à moto | C | Vue |
 | Revenir au départ | R | Départ |
 
 ## Organisation du code
@@ -51,6 +54,12 @@ npm run dev
 | `outils/personnages/` | Fabrique les personnages ; voir son README |
 | `src/moto/physique.ts` | Physique de la moto ; tous les réglages de conduite sont en haut du fichier |
 | `src/moto/moteur.ts` | Régime et boîte de vitesses |
+| `src/joueur/joueur.ts` | Passage de la moto à la marche, chocs avec les véhicules |
+| `src/joueur/pieton.ts` | Marche, course, saut ; réglages en haut du fichier |
+| `src/circulation/reseau.ts` | Voies, carrefours et itinéraires, déduits des vraies rues |
+| `src/circulation/trafic.ts` | Conduite des véhicules ; types et fréquences en haut du fichier |
+| `src/circulation/formes.ts`, `rendu.ts`, `sons.ts` | Carrosseries, dessin groupé, moteurs et klaxons |
+| `src/interface/carte.ts` | Mini-carte, grande carte, itinéraire |
 | `src/son.ts` | Bruit du moteur, klaxon, roulement, chocs |
 | `src/sonsRue.ts` | Marché, maquis, vendeur de glaces et nuit, selon l'heure et la position |
 | `src/moto/modele.ts` | Moto et conducteur en 3D |
@@ -63,6 +72,8 @@ Repère : x = est, z = sud, en mètres, comme dans le script de téléchargement
 
 ## Choix faits à cette étape
 
-- **Physique maison plutôt que Rapier.** Une seule moto et des murs simples n'ont pas besoin d'un moteur complet, et le jeu reste léger. À revoir quand la circulation arrivera.
+- **Physique maison plutôt que Rapier.** Une seule moto et des murs simples n'ont pas besoin d'un moteur complet, et le jeu reste léger. La circulation suit des trajectoires et ses chocs se règlent avec des cercles, donc ce choix tient toujours.
 - **Peu de fichiers importés.** Modèles, textures et bruits de la moto sont fabriqués par le code. Seuls les sons de rue sont des enregistrements, limités à un usage non commercial ; voir `CREDITS.md`.
+- **Pas de vol de véhicule ni de violence.** Le ton du jeu n'est pas décidé ; seule la moto du joueur se conduit.
+- **Types, couleurs et proportions des véhicules estimés.** À corriger par des habitants de Lomé.
 - **Moto, tenue et enseignes inventées.** Elles seront remplacées par des observations faites sur place.

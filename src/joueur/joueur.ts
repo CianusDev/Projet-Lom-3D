@@ -11,8 +11,9 @@ import { avancerPieton, nouveauPieton, PIETON, sauter, vitessePieton, type Comma
 export type Mode = 'moto' | 'arret' | 'descente' | 'pied' | 'approche' | 'montee';
 
 export const DUREE_MONTEE = 1.2;
-/** Où l'on se tient pour monter : à gauche de la selle. */
+/** Où l'on se tient pour monter : à gauche de la selle, un peu en arrière. Repris du mouvement `h.monte`. */
 const COTE = 0.75;
+const ARRIERE = 0.235;
 /** Distance à laquelle on peut prendre la moto. */
 export const PORTEE_MOTO = 3.2;
 
@@ -45,7 +46,10 @@ export class Joueur {
 
   private aCote(): { x: number; z: number } {
     const e = this.moto;
-    return { x: e.x - Math.cos(e.cap) * COTE, z: e.z + Math.sin(e.cap) * COTE };
+    return {
+      x: e.x - Math.cos(e.cap) * COTE + Math.sin(e.cap) * ARRIERE,
+      z: e.z + Math.sin(e.cap) * COTE + Math.cos(e.cap) * ARRIERE,
+    };
   }
 
   recommencer(mouille: number): void {

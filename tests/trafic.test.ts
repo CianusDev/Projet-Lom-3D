@@ -51,7 +51,7 @@ describe('circulation', () => {
         for (const o of t.vehicules) if (o.rang > v.rang && v.disques.some((a) => o.disques.some((b) => Math.hypot(a.x - b.x, a.z - b.z) < a.r + b.r - 0.25))) chocs++;
       }
     });
-    console.log({ moyenne: vitesse / n, bloques: bloques / n, chocs: chocs / n });
+
     expect(vitesse / n).toBeGreaterThan(2);
     expect(bloques / n).toBeLessThan(0.05);
     expect(chocs / n).toBeLessThan(0.02);
@@ -66,7 +66,7 @@ describe('circulation', () => {
         if (Math.hypot(d.x - gens.x, d.z - gens.z) < d.r + gens.r - 0.12) touches++;
       }
     });
-    console.log({ passages: n, touches });
+
     expect(n).toBeGreaterThan(200);
     expect(touches).toBe(0);
   });

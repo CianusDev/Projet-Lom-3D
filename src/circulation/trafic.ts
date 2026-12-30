@@ -273,7 +273,8 @@ export class Trafic {
         gene = this.libre(v, mieux, portee, proches);
       }
     }
-    const glisse = Math.min(1.5, 0.35 * v.vitesse) * dt;
+    // À l'arrêt, un zém se décale en poussant du pied ; une voiture a besoin d'avancer.
+    const glisse = Math.min(1.5, Math.max(zem ? 0.5 : 0.12, 0.35 * v.vitesse)) * dt;
     v.ecart += Math.max(-glisse, Math.min(glisse, v.vise - v.ecart));
 
     // Vitesse voulue : la rue, puis le virage qui arrive.
