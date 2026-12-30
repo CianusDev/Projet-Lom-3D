@@ -16,12 +16,13 @@
         <p>Prototype de conduite</p>
       </div>
       <p id="panne" hidden>La 3D ne démarre pas sur ce navigateur. Essaie avec une version récente de Chrome, Firefox ou Safari.</p>
-      <button id="demarrer" type="button">Prendre la moto</button>
+      <button id="demarrer" type="button" disabled>Chargement…</button>
       <dl class="clavier">
         <div><dt>↑ ou Z</dt><dd>Accélérer</dd></div>
         <div><dt>↓ ou S</dt><dd>Freiner, puis reculer</dd></div>
         <div><dt>← → ou Q D</dt><dd>Tourner</dd></div>
         <div><dt>H</dt><dd>Klaxonner</dd></div>
+        <div><dt>P / T</dt><dd>Pluie / heure suivante</dd></div>
         <div><dt>C</dt><dd>Changer de vue</dd></div>
         <div><dt>R</dt><dd>Revenir au départ</dd></div>
       </dl>
@@ -41,7 +42,15 @@
       <button id="son" type="button" aria-pressed="true">Son</button>
       <button id="replacer" type="button">Départ</button>
       <details>
-        <summary>Qualité</summary>
+        <summary>Réglages</summary>
+        <div class="reglages">
+        <fieldset>
+          <legend>Heure et météo</legend>
+          <label for="heure">Heure <output id="horloge" for="heure">14 h 30</output></label>
+          <input id="heure" type="range" min="0" max="23.99" step="any" value="14.5" />
+          <label><input id="defile" type="checkbox" checked />Le temps passe</label>
+          <label><input id="pluie" type="checkbox" />Pluie</label>
+        </fieldset>
         <fieldset>
           <legend>Qualité de l’image</legend>
           <label><input type="radio" name="qualite" value="bas" />Bas</label>
@@ -49,6 +58,7 @@
           <label><input type="radio" name="qualite" value="eleve" />Élevé</label>
           <p id="fluidite"></p>
         </fieldset>
+        </div>
       </details>
     </div>
 

@@ -2,10 +2,10 @@
 import * as THREE from 'three';
 
 export type Niveau = 'bas' | 'moyen' | 'eleve';
-const NIVEAUX: Record<Niveau, { pixels: number; ombre: number }> = {
-  bas: { pixels: 1, ombre: 0 },
-  moyen: { pixels: 1.5, ombre: 1024 },
-  eleve: { pixels: 2, ombre: 2048 },
+const NIVEAUX: Record<Niveau, { pixels: number; ombre: number; lampes: number }> = {
+  bas: { pixels: 1, ombre: 0, lampes: 0 },
+  moyen: { pixels: 1.5, ombre: 1024, lampes: 2 },
+  eleve: { pixels: 2, ombre: 2048, lampes: 4 },
 };
 const CLE = 'lome3d.qualite';
 
@@ -21,7 +21,7 @@ export class Qualite {
   constructor(
     private readonly rendu: THREE.WebGLRenderer,
     private readonly soleil: THREE.DirectionalLight,
-    private readonly change: (n: Niveau) => void,
+    private readonly change: (n: Niveau, lampes: number) => void,
   ) {
     let choix: string | null = null;
     try { choix = localStorage.getItem(CLE); } catch { /* stockage indisponible */ }
@@ -55,12 +55,12 @@ export class Qualite {
   }
 
   private appliquer(): void {
-    const { pixels, ombre } = NIVEAUX[this.niveau];
+    const { pixels, ombre, lampes } = NIVEAUX[this.niveau];
     this.rendu.setPixelRatio(Math.min(devicePixelRatio, pixels));
     this.soleil.castShadow = ombre > 0;
     if (ombre) this.soleil.shadow.mapSize.set(ombre, ombre);
     this.soleil.shadow.map?.dispose();
     this.soleil.shadow.map = null;
-    this.change(this.niveau);
+    this.change(this.niveau, lampes);
   }
 }

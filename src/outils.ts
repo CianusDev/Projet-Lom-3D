@@ -36,6 +36,9 @@ export class Lot {
   private uv: number[] = [];
   private col: number[] = [];
   private idx: number[] = [];
+  private ecl: number[] = [];
+  /** Lueur nocturne des prochaines pièces ajoutées, voir materiaux.ts. */
+  eclat = 0;
   matrice = new THREE.Matrix4();
 
   /** Boîte centrée en (x, y, z). `bas` colore les sommets du bas, pour un dégradé de poussière. */
@@ -68,6 +71,7 @@ export class Lot {
       this.nor.push(v.x, v.y, v.z);
       this.uv.push(u ? u.getX(i) : 0, u ? u.getY(i) : 0);
       this.col.push(c.r, c.g, c.b);
+      this.ecl.push(this.eclat);
     }
     if (g.index) for (let i = 0; i < g.index.count; i++) this.idx.push(base + g.index.getX(i));
     else for (let i = 0; i < p.count; i++) this.idx.push(base + i);
@@ -80,6 +84,7 @@ export class Lot {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    g.setAttribute('eclat', new THREE.Float32BufferAttribute(this.ecl, 1));
     g.setIndex(this.idx);
     return g;
   }

@@ -141,6 +141,7 @@ export class ModeleMoto {
   private readonly pied: THREE.Group;
   /** 0 = pied gauche sur le repose-pied, 1 = pied au sol. */
   private appui = 0;
+  readonly phare = new THREE.SpotLight(0xfff0d0, 0, 45, 0.5, 0.65, 1.3);
   private angleRoues = 0;
 
   constructor() {
@@ -198,6 +199,9 @@ export class ModeleMoto {
     d.piece('noir', new THREE.CylinderGeometry(0.045, 0.045, 0.05, 20), 0, 0.14, -0.05, 0.7);
     gardeBoue(d, 'peinture', R - py, -DEMI - pz, Math.PI * 0.18, Math.PI * 0.86);
     this.guidon.add(d.monter(m));
+    this.phare.position.set(0, 0, -0.25);
+    this.phare.target.position.set(0, -1.5, -9);
+    this.guidon.add(this.phare, this.phare.target);
 
     // Conducteur assis, mains au guidon.
     const c = new Atelier();
@@ -264,7 +268,7 @@ export class ModeleMoto {
   }
 
   /** `e` est l'état interpolé pour l'image courante ; les hauteurs de sol sont celles sous chaque roue. */
-  poser(e: EtatMoto, solAvant: number, solArriere: number, frein: number, dt: number): void {
+  poser(e: EtatMoto, solAvant: number, solArriere: number, frein: number, nuit: number, dt: number): void {
     const milieu = (e.avant + e.arriere) / 2;
     const tangage = Math.atan2(e.avant - e.arriere, MOTO.empattement);
     this.racine.position.set(e.x, 0, e.z);
@@ -284,7 +288,9 @@ export class ModeleMoto {
     this.conducteur.rotation.set(0, 0, -e.inclinaison * 0.16);
     this.angleRoues -= (e.vitesse * dt) / R;
     this.roueAvant.rotation.x = this.roueArriere.rotation.x = this.angleRoues;
-    this.matieres.feu!.emissiveIntensity = frein > 0 ? 3 : 0.25;
+    this.matieres.feu!.emissiveIntensity = frein > 0 ? 3 : 0.25 + 0.9 * nuit;
+    this.matieres.phare!.emissiveIntensity = 0.6 + 1.6 * nuit;
+    this.phare.intensity = 95 * nuit;
   }
 
   private poserMembres(): void {

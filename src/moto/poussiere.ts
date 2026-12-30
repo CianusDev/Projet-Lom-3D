@@ -19,13 +19,13 @@ export class Poussiere {
     const m = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { echelle: { value: 600 } },
+      uniforms: { echelle: { value: 600 }, teinte: { value: new THREE.Color() } },
       vertexShader: `attribute vec2 etat; varying float a; uniform float echelle;
         void main() { a = etat.y; vec4 p = modelViewMatrix * vec4(position, 1.);
         gl_Position = projectionMatrix * p; gl_PointSize = min(220., etat.x * echelle / max(.5, -p.z)); }`,
-      fragmentShader: `varying float a; void main() {
+      fragmentShader: `uniform vec3 teinte; varying float a; void main() {
         float d = length(gl_PointCoord - .5) * 2.;
-        gl_FragColor = vec4(.80, .64, .45, a * pow(max(0., 1. - d), 1.4));
+        gl_FragColor = vec4(teinte, a * pow(max(0., 1. - d), 1.4));
         #include <colorspace_fragment>
       }`,
     });
@@ -33,9 +33,12 @@ export class Poussiere {
     this.points.frustumCulled = false;
   }
 
-  avancer(dt: number, x: number, z: number, cap: number, vitesse: number, actif: boolean, hauteurEcran: number): void {
+  /** `mouille` : au-delà de 0,4, la roue projette de l'eau au lieu de la poussière. `jour` règle la clarté. */
+  avancer(mouille: number, jour: number, dt: number, x: number, z: number, cap: number, vitesse: number, actif: boolean, hauteurEcran: number): void {
     (this.points.material as THREE.ShaderMaterial).uniforms.echelle!.value = hauteurEcran;
-    if (actif && vitesse > 2) {
+    const eau = mouille > 0.4;
+    (this.points.material as THREE.ShaderMaterial).uniforms.teinte!.value.set(eau ? 0xc9d2d8 : 0xe8d0b0).multiplyScalar(0.12 + 0.88 * jour);
+    if (eau ? vitesse > 5 : actif && vitesse > 2) {
       this.reste += dt * Math.min(55, vitesse * 5);
       while (this.reste > 1) {
         this.reste--;

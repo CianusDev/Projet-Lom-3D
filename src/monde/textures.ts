@@ -240,30 +240,37 @@ export function textureFeuillage(): THREE.CanvasTexture {
   });
 }
 
-export function textureCiel(): THREE.CanvasTexture {
-  return toile(1024, 512, (c) => {
-    const g = c.createLinearGradient(0, 0, 0, 512);
-    g.addColorStop(0, '#3f7fc0');
-    g.addColorStop(0.28, '#7fb0d6');
-    g.addColorStop(0.44, '#cfdcd9');
-    g.addColorStop(0.5, '#ecdcc0');
-    g.addColorStop(1, '#b98f63');
-    c.fillStyle = g;
-    c.fillRect(0, 0, 1024, 512);
-    const r = hasard(81);
-    for (let i = 0; i < 26; i++) {
-      const cx = r() * 1024, cy = 95 + r() * 115, n = 14 + r() * 16, l = 40 + r() * 70;
-      for (let k = 0; k < n; k++) {
-        const x = cx + (r() - 0.5) * 2 * l, y = cy + (r() - 0.6) * 20, ra = 10 + r() * 24;
-        for (const dx of [-1024, 0, 1024]) {
-          const b = c.createRadialGradient(x + dx, y, 0, x + dx, y, ra);
-          b.addColorStop(0, 'rgba(255,250,240,.2)');
-          b.addColorStop(1, 'rgba(255,250,240,0)');
-          c.fillStyle = b;
-          c.fillRect(x + dx - ra, y - ra, 2 * ra, 2 * ra);
-        }
-      }
+/** Bruit doux qui se raccorde, contrasté entre 0 et 1. */
+function bruitDoux(taille: number, graine: number, taches: number, rMin: number, rMax: number): THREE.CanvasTexture {
+  const t = toile(taille, taille, (c) => {
+    const r = hasard(graine);
+    c.fillStyle = '#808080';
+    c.fillRect(0, 0, taille, taille);
+    for (let i = 0; i < taches; i++) {
+      const v = r() < 0.5 ? 255 : 0;
+      tache(c, taille, r() * taille, r() * taille, rMin + r() ** 2 * (rMax - rMin), `rgba(${v},${v},${v},.16)`);
     }
+  }, true);
+  t.colorSpace = THREE.NoColorSpace;
+  return t;
+}
+let nuages: THREE.CanvasTexture | null = null;
+let flaques: THREE.CanvasTexture | null = null;
+export const textureNuages = () => (nuages ??= bruitDoux(512, 81, 1500, 7, 95));
+export const textureFlaques = () => (flaques ??= bruitDoux(256, 87, 420, 8, 60));
+
+/** Lumière d'une boutique au sol : forte au pied de la façade, puis diffuse. Fond noir, pour un mélange additif. */
+export function textureLueur(): THREE.CanvasTexture {
+  return toile(64, 64, (c) => {
+    c.fillStyle = '#000';
+    c.fillRect(0, 0, 64, 64);
+    c.scale(1, 2);
+    const g = c.createRadialGradient(32, 2, 0, 32, 2, 30);
+    g.addColorStop(0, 'rgb(170,170,170)');
+    g.addColorStop(0.5, 'rgb(60,60,60)');
+    g.addColorStop(1, '#000');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 64, 32);
   });
 }
 

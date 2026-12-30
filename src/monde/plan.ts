@@ -15,19 +15,51 @@ export const RUE = {
 
 export const PLACE = { rayon: 17, z: 110 } as const;
 
+/** Le décor est découpé en tronçons, pour ne dessiner que ceux qui sont visibles. */
+export const NB_ZONES = 6;
+export const zoneDe = (z: number) => Math.min(NB_ZONES - 1, Math.max(0, Math.floor(((z + 130) / 260) * NB_ZONES)));
+
 /** Portion où les pavés ont disparu sous la terre. */
 export const TERRE = { zMin: -68, zMax: -32 } as const;
 
 export interface Cercle { x: number; z: number; r: number }
 
-export const ARBRES: Cercle[] = [
-  { x: 0, z: -PLACE.z, r: 0.55 },
-  { x: 0, z: PLACE.z, r: 0.55 },
-];
+/** Deux grands arbres sur les places, de plus petits le long de la rue. `taille` = 1 pour un grand. */
+export const ARBRES: (Cercle & { taille: number })[] = [
+  { x: 0, z: -PLACE.z, taille: 1 },
+  { x: 0, z: PLACE.z, taille: 1 },
+  { x: 6.2, z: 76, taille: 0.6 },
+  { x: -6.2, z: 48, taille: 0.55 },
+  { x: 6.2, z: 18, taille: 0.62 },
+  { x: -6.2, z: -12, taille: 0.58 },
+  { x: 6.2, z: -42, taille: 0.55 },
+  { x: -6.2, z: -72, taille: 0.62 },
+].map((a) => ({ ...a, r: 0.58 * a.taille }));
 
 export const POTEAUX: Cercle[] = [];
 for (let i = 0; i < 8; i++) {
   POTEAUX.push({ x: i % 2 ? 6.4 : -6.4, z: -87.5 + i * 25, r: 0.16 });
+}
+
+/** Étals : `angle` oriente la face de vente, `sorte` choisit la marchandise. */
+export const ETALS: (Cercle & { angle: number; sorte: number })[] = [];
+{
+  const libre = (x: number, z: number) =>
+    [...POTEAUX, ...ARBRES].every((o) => Math.hypot(o.x - x, o.z - z) > 2.4 + o.r);
+  let n = 0;
+  for (const cote of [-1, 1]) {
+    // Les étals vont par petits groupes, avec des passages entre eux.
+    for (let z = -84 + (cote > 0 ? 6 : 0); z < 80; z += (n % 3 === 2 ? 11 : 3.1)) {
+      if (libre(cote * 6.4, z)) ETALS.push({ x: cote * 6.4, z, r: 0.85, angle: (-cote * Math.PI) / 2, sorte: (n * 7 + (cote > 0 ? 2 : 0)) % 4 });
+      n++;
+    }
+  }
+  for (const bout of [-1, 1]) for (const d of [70, 82, 94, 150, 210, 266, 278, 290]) {
+    const a = (d * Math.PI) / 180;
+    const x = Math.sin(a) * 15;
+    const dz = -bout * Math.cos(a) * 15;
+    ETALS.push({ x, z: bout * PLACE.z + dz, r: 0.85, angle: Math.atan2(-x, -dz), sorte: n++ % 4 });
+  }
 }
 
 /** Nids-de-poule : rayon et profondeur. */
@@ -91,7 +123,6 @@ export function margeFacades(x: number, z: number): number {
 /** Distance libre jusqu'au premier obstacle, façades comprises. */
 export function marge(x: number, z: number): number {
   let m = margeFacades(x, z);
-  for (const o of ARBRES) m = Math.min(m, Math.hypot(x - o.x, z - o.z) - o.r);
-  for (const o of POTEAUX) m = Math.min(m, Math.hypot(x - o.x, z - o.z) - o.r);
+  for (const liste of [ARBRES, POTEAUX, ETALS]) for (const o of liste) m = Math.min(m, Math.hypot(x - o.x, z - o.z) - o.r);
   return m;
 }

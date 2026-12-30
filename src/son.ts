@@ -63,6 +63,8 @@ export class SonMoto {
   private readonly roulement: GainNode;
   private readonly filtreSol: BiquadFilterNode;
   private readonly vent: GainNode;
+  private readonly averse: GainNode;
+  private readonly ruissellement: GainNode;
   private readonly bruit: AudioBuffer;
   private charge = 0;
   private repos = 0;
@@ -96,6 +98,8 @@ export class SonMoto {
     this.bruit = boucleBruit(ctx);
     [this.roulement, this.filtreSol] = this.souffle('bandpass', 400);
     [this.vent] = this.souffle('lowpass', 500);
+    [this.averse] = this.souffle('highpass', 2600);
+    [this.ruissellement] = this.souffle('bandpass', 700);
   }
 
   private souffle(type: BiquadFilterType, f: number): [GainNode, BiquadFilterNode] {
@@ -113,7 +117,7 @@ export class SonMoto {
     return [g, filtre];
   }
 
-  avancer(e: EtatMoto, gaz: number, dt: number): void {
+  avancer(e: EtatMoto, gaz: number, dt: number, pluie = 0): void {
     const t = this.ctx.currentTime;
     const vers = (p: AudioParam, v: number, tau = 0.03) => p.setTargetAtTime(v, t, tau);
     const { regime, passage } = e.moteur;
@@ -133,6 +137,9 @@ export class SonMoto {
     vers(this.filtreSol.frequency, terre ? 750 + v * 25 : 210 + v * 14, 0.08);
     vers(this.roulement.gain, Math.min(0.3, v * (terre ? 0.018 : 0.014)), 0.08);
     vers(this.vent.gain, Math.min(0.22, v * v * 0.0006), 0.15);
+
+    vers(this.averse.gain, 0.075 * pluie, 0.2);
+    vers(this.ruissellement.gain, 0.1 * pluie + Math.min(0.12, v * 0.008) * e.mouille, 0.2);
 
     // Coup sourd quand une suspension se comprime vite : nid-de-poule, ralentisseur.
     this.repos -= dt;

@@ -1,13 +1,12 @@
-/** Décor visible : sols, façades, poteaux, arbres, ciel, lumière. Les dimensions viennent de plan.ts. */
+/** Décor visible : sols, façades, poteaux, arbres. Les dimensions viennent de plan.ts. */
 import * as THREE from 'three';
 import { hasard, Lot } from '../outils';
+import { TETES } from './ambiance';
 import { creerBatiments } from './batiments';
+import { creerDecor } from './decor';
+import { materiauCouche, materiauDecor, materiauSol } from './materiaux';
 import { ARBRES, POTEAUX, RALENTISSEURS, RUE, TERRE, TROUS } from './plan';
-import { textureBordSable, textureCiel, textureFeuillage, texturePaves, textureSable, textureTrou, textureUsure } from './textures';
-
-/** Position calculée du soleil à Lomé, un 15 décembre vers 14 h 15 : 44° de hauteur, au sud-ouest. */
-export const DIRECTION_SOLEIL = new THREE.Vector3(-0.543, 0.695, 0.472).normalize();
-const BRUME = 0xe3d3b8;
+import { textureBordSable, textureFeuillage, texturePaves, textureSable, textureTrou, textureUsure } from './textures';
 
 function plan(l: number, p: number, x: number, y: number, z: number, materiau: THREE.Material): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(l, p).rotateX(-Math.PI / 2), materiau);
@@ -18,19 +17,20 @@ function plan(l: number, p: number, x: number, y: number, z: number, materiau: T
 
 /** Couche posée sur le sol, décalée en profondeur pour ne pas scintiller. */
 function couche(ordre: number, options: THREE.MeshLambertMaterialParameters): THREE.MeshLambertMaterial {
-  return new THREE.MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: -ordre, polygonOffsetUnits: -2 * ordre, ...options });
+  return materiauCouche({ ...decalage(ordre), ...options });
 }
+const decalage = (ordre: number) => ({ polygonOffset: true, polygonOffsetFactor: -ordre, polygonOffsetUnits: -2 * ordre });
 
-function creerSol(): THREE.Group {
+function creerSol(eau: THREE.Material): THREE.Group {
   const g = new THREE.Group();
   const sable = textureSable();
   sable.repeat.set(20, 75);
-  g.add(plan(80, 300, 0, 0, 0, new THREE.MeshLambertMaterial({ map: sable })));
+  g.add(plan(80, 300, 0, 0, 0, materiauSol({ map: sable }, 0.8)));
 
   const longueur = 2 * RUE.demiLongueur;
   const paves = texturePaves();
   paves.repeat.set(RUE.demiChaussee, longueur / 2);
-  g.add(plan(2 * RUE.demiChaussee, longueur, 0, 0.004, 0, couche(1, { map: paves })));
+  g.add(plan(2 * RUE.demiChaussee, longueur, 0, 0.004, 0, materiauSol({ map: paves, ...decalage(1) }, 0)));
   const usure = plan(2 * RUE.demiChaussee, longueur, 0, 0.006, 0, couche(2, { map: textureUsure(), transparent: true, depthWrite: false }));
   usure.renderOrder = 1;
   g.add(usure);
@@ -48,7 +48,7 @@ function creerSol(): THREE.Group {
   const lt = TERRE.zMax - TERRE.zMin;
   const terre = textureSable();
   terre.repeat.set(2, lt / 4);
-  g.add(plan(2 * RUE.demiChaussee, lt, 0, 0.007, (TERRE.zMax + TERRE.zMin) / 2, couche(3, { map: terre })));
+  g.add(plan(2 * RUE.demiChaussee, lt, 0, 0.007, (TERRE.zMax + TERRE.zMin) / 2, materiauSol({ map: terre, ...decalage(3) }, 0.5)));
   const bout = textureBordSable();
   bout.repeat.set(1, 1);
   const matBout = couche(4, { map: bout, transparent: true, depthWrite: false });
@@ -65,6 +65,11 @@ function creerSol(): THREE.Group {
     const m = plan(2.3 * t.r, 2.3 * t.r, t.x, 0.012, t.z, matTrou);
     m.renderOrder = 4;
     g.add(m);
+    // Eau dans le trou, visible après la pluie.
+    const flaque = new THREE.Mesh(new THREE.CircleGeometry(t.r * 0.86, 28).rotateX(-Math.PI / 2), eau);
+    flaque.position.set(t.x, 0.014, t.z);
+    flaque.renderOrder = 5;
+    g.add(flaque);
   }
 
   for (const b of RALENTISSEURS) {
@@ -95,8 +100,13 @@ function creerPoteaux(): THREE.Group {
   lot.boite(0, 7.1, 0, 1.1, 0.1, 0.1, 0x5a4a3a);
   for (const x of [-0.65, -0.25, 0.25, 0.65]) lot.boite(x, 7.84, 0, 0.07, 0.18, 0.07, 0xd9d4c8);
   lot.boite(0.18, 2.1, 0, 0.16, 0.42, 0.3, 0x6f7476);
-  const mats = new THREE.InstancedMesh(lot.geometrie(), new THREE.MeshLambertMaterial({ vertexColors: true }), POTEAUX.length);
-  POTEAUX.forEach((p, i) => mats.setMatrixAt(i, new THREE.Matrix4().makeTranslation(p.x, 0, p.z)));
+  // Lampadaire : le bras part vers +x, chaque poteau est tourné vers la chaussée.
+  lot.ajouter(new THREE.CylinderGeometry(0.03, 0.04, TETES.avancee, 7).rotateZ(-Math.PI / 2 + 0.15), new THREE.Matrix4().makeTranslation(TETES.avancee / 2, TETES.hauteur - 0.02, 0), 0x7d7f80);
+  lot.boite(TETES.avancee, TETES.hauteur + 0.1, 0, 0.55, 0.09, 0.2, 0x8b8e90);
+  lot.eclat = 9;
+  lot.boite(TETES.avancee, TETES.hauteur + 0.04, 0, 0.45, 0.04, 0.15, 0xfff0d2);
+  const mats = new THREE.InstancedMesh(lot.geometrie(), materiauDecor(), POTEAUX.length);
+  POTEAUX.forEach((p, i) => mats.setMatrixAt(i, new THREE.Matrix4().makeRotationY(p.x > 0 ? Math.PI : 0).setPosition(p.x, 0, p.z)));
   mats.castShadow = true;
   mats.computeBoundingSphere();
   g.add(mats);
@@ -168,7 +178,7 @@ function creerArbres(): THREE.Group {
   const troncs = new THREE.InstancedMesh(bois.geometrie(), matBois, ARBRES.length);
   const cimes = new THREE.InstancedMesh(geo, matFeuilles, ARBRES.length);
   ARBRES.forEach((a, i) => {
-    const m = new THREE.Matrix4().makeRotationY(i * 2).setPosition(a.x, 0, a.z);
+    const m = new THREE.Matrix4().makeRotationY(i * 2).scale(new THREE.Vector3(a.taille, a.taille, a.taille)).setPosition(a.x, 0, a.z);
     troncs.setMatrixAt(i, m);
     cimes.setMatrixAt(i, m);
   });
@@ -180,7 +190,8 @@ function creerArbres(): THREE.Group {
   // Bordure peinte autour du tronc, sous le rayon d'obstacle pour ne pas tromper l'œil.
   for (const a of ARBRES) {
     const b = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.58, 0.9, 14), new THREE.MeshLambertMaterial({ color: 0xe9e3d4 }));
-    b.position.set(a.x, 0.45, a.z);
+    b.scale.setScalar(a.taille);
+    b.position.set(a.x, 0.45 * a.taille, a.z);
     b.castShadow = b.receiveShadow = true;
     g.add(b);
   }
@@ -225,54 +236,11 @@ function creerCocotiers(): THREE.InstancedMesh {
   return mesh;
 }
 
-export interface Monde { soleil: THREE.DirectionalLight; ciel: THREE.Mesh }
+export interface Monde { lueurs: THREE.MeshBasicMaterial; eau: THREE.MeshStandardMaterial }
 
-export function creerMonde(scene: THREE.Scene, rendu: THREE.WebGLRenderer): Monde {
-  scene.fog = new THREE.Fog(BRUME, 45, 330);
-  const ciel = new THREE.Mesh(
-    new THREE.SphereGeometry(400, 32, 20),
-    new THREE.MeshBasicMaterial({ map: textureCiel(), side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }),
-  );
-  ciel.renderOrder = -1;
-
-  // Reflets du ciel sur la peinture et les chromes de la moto.
-  const reflets = new THREE.Scene();
-  reflets.add(ciel);
-  const pmrem = new THREE.PMREMGenerator(rendu);
-  scene.environment = pmrem.fromScene(reflets, 0.02, 1, 1000).texture;
-  scene.environmentIntensity = 0.55;
-  pmrem.dispose();
-  scene.add(ciel);
-
-  scene.add(new THREE.HemisphereLight(0xcfe2f2, 0xc79a6a, 1.55));
-  const soleil = new THREE.DirectionalLight(0xffe6bd, 3.6);
-  soleil.shadow.camera.left = soleil.shadow.camera.bottom = -34;
-  soleil.shadow.camera.right = soleil.shadow.camera.top = 34;
-  soleil.shadow.camera.near = 1;
-  soleil.shadow.camera.far = 130;
-  soleil.shadow.bias = -0.0004;
-  soleil.shadow.normalBias = 0.04;
-  scene.add(soleil, soleil.target);
-
-  scene.add(creerSol(), creerBatiments(), creerPoteaux(), creerArbres(), creerCocotiers());
-  return { soleil, ciel };
+export function creerMonde(scene: THREE.Scene): Monde {
+  const { groupe, lueurs } = creerBatiments();
+  const eau = new THREE.MeshStandardMaterial({ color: 0x2a211a, roughness: 0.04, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 });
+  scene.add(creerSol(eau), groupe, creerPoteaux(), creerArbres(), creerCocotiers(), creerDecor());
+  return { lueurs, eau };
 }
-
-const pas = new THREE.Vector3();
-const inverse = new THREE.Quaternion();
-const versLumiere = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), DIRECTION_SOLEIL);
-
-/** L'ombre suit la moto par pas d'un pixel, sinon ses bords tremblent en roulant. */
-export function suivreSoleil(monde: Monde, x: number, z: number): void {
-  const { soleil, ciel } = monde;
-  const taille = 68 / soleil.shadow.mapSize.x;
-  inverse.copy(versLumiere).invert();
-  pas.set(x, 0, z).applyQuaternion(inverse);
-  pas.x = Math.round(pas.x / taille) * taille;
-  pas.y = Math.round(pas.y / taille) * taille;
-  pas.applyQuaternion(versLumiere);
-  soleil.target.position.copy(pas);
-  soleil.position.copy(pas).addScaledVector(DIRECTION_SOLEIL, 65);
-  ciel.position.set(x, 0, z);
-}
-

@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import './interface/style.css';
 import { CameraMoto } from './camera';
 import { Pilotage } from './commandes';
-import { DIRECTION_SOLEIL, creerMonde, suivreSoleil } from './monde/rue';
+import { Ambiance } from './monde/ambiance';
+import { TEMPS } from './monde/materiaux';
+import { creerMonde } from './monde/rue';
 import { hauteurEn } from './monde/plan';
 import { textureOmbre } from './monde/textures';
 import { ModeleMoto } from './moto/modele';
@@ -19,10 +21,10 @@ function lancer(): void {
   rendu.shadowMap.enabled = true;
   rendu.shadowMap.type = THREE.PCFShadowMap;
   rendu.toneMapping = THREE.ACESFilmicToneMapping;
-  rendu.toneMappingExposure = 0.82;
 
   const scene = new THREE.Scene();
-  const monde = creerMonde(scene, rendu);
+  const monde = creerMonde(scene);
+  const ambiance = new Ambiance(scene, rendu);
   const modele = new ModeleMoto();
   const poussiere = new Poussiere();
   const camera = new CameraMoto();
@@ -43,7 +45,8 @@ function lancer(): void {
     camera.objet.aspect = innerWidth / innerHeight;
     camera.objet.updateProjectionMatrix();
   };
-  const qualite = new Qualite(rendu, monde.soleil, (n) => {
+  const qualite = new Qualite(rendu, ambiance.soleil, (n, lampes) => {
+    ambiance.reglerLampes(lampes);
     boutonsQualite.forEach((b) => (b.checked = b.value === n));
     ombre.material.opacity = n === 'bas' ? 1 : 0.6;
     redimensionner();
@@ -59,6 +62,7 @@ function lancer(): void {
   const image = { ...etat };
   const recommencer = () => {
     etat = nouvelEtat();
+    etat.mouille = ambiance.mouille;
     avant = { ...etat };
     camera.replacer(etat);
   };
@@ -83,7 +87,24 @@ function lancer(): void {
     basculerSon();
     $('son').blur();
   });
-  const pilotage = new Pilotage({ KeyR: recommencer, KeyC: changerVue, KeyM: basculerSon }, (actif) => son?.klaxon(actif));
+  const curseurHeure = $<HTMLInputElement>('heure');
+  const casePluie = $<HTMLInputElement>('pluie');
+  const caseDefile = $<HTMLInputElement>('defile');
+  curseurHeure.addEventListener('input', () => (ambiance.heure = Number(curseurHeure.value)));
+  curseurHeure.addEventListener('change', () => curseurHeure.blur());
+  const basculerPluie = () => (ambiance.ilPleut = casePluie.checked);
+  casePluie.addEventListener('change', () => {
+    basculerPluie();
+    casePluie.blur();
+  });
+  caseDefile.addEventListener('change', () => {
+    ambiance.defile = caseDefile.checked;
+    caseDefile.blur();
+  });
+  const pilotage = new Pilotage({ KeyP: () => {
+    casePluie.checked = !casePluie.checked;
+    basculerPluie();
+  }, KeyT: () => (ambiance.heure = (ambiance.heure + 1) % 24), KeyR: recommencer, KeyC: changerVue, KeyM: basculerSon }, (actif) => son?.klaxon(actif));
   pilotage.brancherTactile($('direction'), $('curseur'), $('gaz'), $('frein'), $('klaxon'));
   $('vue').addEventListener('click', changerVue);
   $('replacer').addEventListener('click', recommencer);
@@ -105,13 +126,15 @@ function lancer(): void {
   });
   // Les boutons tactiles apparaissent dès le premier contact, même sur un ordinateur à écran tactile.
   addEventListener('pointerdown', (e) => {
-    document.body.classList.toggle('tactile', e.pointerType === 'touch');
+    // Pas sur l'accueil : le bouton se déplacerait sous le doigt pendant l'appui.
+    if (pilotage.actif) document.body.classList.toggle('tactile', e.pointerType === 'touch');
   });
   if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('tactile');
 
   const vitesse = $('vitesse');
   const arc = $('arc');
   const fluidite = $('fluidite');
+  const horloge = $('horloge');
   let precedent = performance.now();
   let reserve = 0;
   let affiche = 0;
@@ -123,6 +146,7 @@ function lancer(): void {
     if (reel < 0.5) qualite.mesurer(reel);
     const commandes = pilotage.lire();
 
+    etat.mouille = ambiance.mouille;
     reserve += dt;
     while (reserve >= PAS) {
       Object.assign(avant, etat);
@@ -134,19 +158,24 @@ function lancer(): void {
       reserve -= PAS;
     }
     interpoler(image, avant, etat, reserve / PAS);
-    son?.avancer(etat, commandes.gaz, dt);
+    son?.avancer(etat, commandes.gaz, dt, ambiance.pluie);
 
     const d = MOTO.empattement / 2;
     const fx = Math.sin(image.cap) * d;
     const fz = Math.cos(image.cap) * d;
-    modele.poser(image, hauteurEn(image.x - fx, image.z - fz), hauteurEn(image.x + fx, image.z + fz), commandes.frein, dt);
-    poussiere.avancer(dt, image.x, image.z, image.cap, image.vitesse, image.sol.nom === 'terre', rendu.domElement.height * 0.9);
-    ombre.position.set(image.x - DIRECTION_SOLEIL.x * 0.1, 0.02, image.z - DIRECTION_SOLEIL.z * 0.1);
+    modele.poser(image, hauteurEn(image.x - fx, image.z - fz), hauteurEn(image.x + fx, image.z + fz), commandes.frein, ambiance.nuit, dt);
+    poussiere.avancer(ambiance.mouille, 1 - ambiance.nuit, dt, image.x, image.z, image.cap, image.vitesse, image.sol.nom === 'terre', rendu.domElement.height * 0.9);
+    ombre.position.set(image.x, 0.02, image.z);
     ombre.rotation.y = image.cap;
 
     if (pilotage.actif) camera.avancer(image, dt);
     else presenter(camera.objet, image, maintenant / 1000);
-    suivreSoleil(monde, image.x, image.z - (pilotage.actif ? Math.cos(image.cap) * 16 : 8));
+    const portee = pilotage.actif ? 16 : 6;
+    ambiance.avancer(dt, camera.objet, image.x, image.z, { x: image.x - Math.sin(image.cap) * portee, z: image.z - Math.cos(image.cap) * portee });
+    monde.lueurs.opacity = ambiance.nuit * 0.75;
+    monde.lueurs.visible = ambiance.nuit > 0.01;
+    monde.eau.opacity = Math.min(0.92, ambiance.mouille * 1.4);
+    monde.eau.visible = ambiance.mouille > 0.01;
 
     affiche += dt;
     if (affiche > 0.1) {
@@ -154,12 +183,15 @@ function lancer(): void {
       const kmh = Math.abs(image.vitesse * 3.6);
       vitesse.textContent = String(Math.round(kmh));
       arc.style.strokeDashoffset = String(100 - Math.min(100, (kmh / 80) * 100));
+      const h = Math.floor(ambiance.heure);
+      horloge.textContent = `${h} h ${String(Math.floor((ambiance.heure - h) * 60)).padStart(2, '0')}`;
+      if (document.activeElement !== curseurHeure) curseurHeure.value = String(ambiance.heure);
       fluidite.textContent = `${qualite.ips} images/s`;
     }
     rendu.render(scene, camera.objet);
   });
 
-  if (import.meta.env.DEV) Object.assign(window, { lome: { etat: () => etat, rendu, scene, camera, qualite, pilotage } });
+  if (import.meta.env.DEV) Object.assign(window, { lome: { etat: () => etat, rendu, scene, camera, qualite, ambiance, TEMPS, pilotage } });
 }
 
 function interpoler(sortie: EtatMoto, a: EtatMoto, b: EtatMoto, t: number): void {
@@ -180,6 +212,8 @@ function presenter(c: THREE.PerspectiveCamera, e: EtatMoto, t: number): void {
 
 try {
   lancer();
+  $<HTMLButtonElement>('demarrer').disabled = false;
+  $('demarrer').textContent = 'Prendre la moto';
 } catch (erreur) {
   console.error(erreur);
   $('panne').hidden = false;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { avancer, MOTO, nouvelEtat, type Commandes, type EtatMoto } from '../src/moto/physique';
-import { marge, PAVES, RUE, SABLE, solEn, TERRE } from '../src/monde/plan';
+import { ETALS, marge, PAVES, RUE, SABLE, solEn, TERRE } from '../src/monde/plan';
 
 const DT = 1 / 120;
 const rien: Commandes = { gaz: 0, frein: 0, direction: 0 };
@@ -58,11 +58,20 @@ describe('moto', () => {
     expect(e.vitesse).toBeCloseTo(-MOTO.vitesseRecul, 1);
   });
 
-  it('ne reste pas coincée contre une façade', () => {
-    for (const cap of [Math.PI / 2, -Math.PI / 2, 1, -1, 2.5]) {
-      const e = nouvelEtat(0, 45, cap);
-      rouler(e, { gaz: 1 }, 6);
-      expect(Math.abs(e.z - 45)).toBeGreaterThan(8);
+  it('ressort de n’importe où : façades, étals, poteaux', () => {
+    for (let z = -80; z <= 80; z += 8) for (const cap of [Math.PI / 2, -Math.PI / 2, 1, -1, 2.5]) {
+      const e = nouvelEtat(0, z, cap);
+      rouler(e, { gaz: 1 }, 3);
+      // Coincé, un joueur recule puis repart ; au moins une des manœuvres simples doit suffire.
+      const { x, z: z0 } = e;
+      const sorties = [-1, 0, 1].flatMap((recul) => [-1, 0, 1].map((depart) => {
+        const f = structuredClone(e);
+        rouler(f, { frein: 1, direction: recul }, 2.5);
+        rouler(f, { gaz: 1, direction: depart }, 1);
+        rouler(f, { gaz: 1 }, 1.5);
+        return Math.hypot(f.x - x, f.z - z0);
+      }));
+      expect(Math.max(...sorties), `départ z=${z}, cap=${cap}`).toBeGreaterThan(5);
     }
   });
 
@@ -100,5 +109,22 @@ describe('moto', () => {
     };
     expect(rayon(2)).toBeLessThan(1.7);
     expect(rayon(40 / 3.6)).toBeLessThan(13);
+  });
+
+  it('freine plus long sous la pluie', () => {
+    const distance = (mouille: number) => {
+      const e = nouvelEtat(0, 25);
+      Object.assign(e, { vitesse: 10, mouille });
+      let arret = 0;
+      rouler(e, { frein: 1 }, 5, () => { if (e.vitesse > 0) arret = 25 - e.z; });
+      return arret;
+    };
+    expect(distance(1)).toBeGreaterThan(distance(0) * 1.3);
+  });
+
+  it('laisse la chaussée et le départ libres d’étals', () => {
+    for (const o of ETALS) if (Math.abs(o.z) < 94) expect(Math.abs(o.x) - o.r).toBeGreaterThan(5);
+    expect(marge(1.8, 88)).toBeGreaterThan(2);
+    for (let z = -95; z < 95; z++) expect(marge(0, z)).toBeGreaterThan(4);
   });
 });

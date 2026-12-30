@@ -2,7 +2,7 @@
 
 Un jeu 3D dans le navigateur où l'on incarne un conducteur de zémidjan dans un quartier de Lomé.
 
-**État : étape 1, prototype de conduite.** Une moto pilotable dans une rue fictive de 200 m, avec une petite place à chaque bout pour faire demi-tour. Moteur, klaxon et bruits de roulement sont présents ; pas encore d'ambiance de rue, de circulation ni de mission.
+**État : étape 2 en cours, ambiance.** Une moto pilotable dans une rue fictive de 200 m, avec étals, arbres, cycle jour/nuit et pluie. Pas encore de sons de rue, de circulation ni de mission.
 
 ## Lancer le jeu
 
@@ -30,6 +30,8 @@ npm run dev
 | Tourner | ← → ou Q D | Glisser le pouce gauche |
 | Klaxonner | H | Klaxon |
 | Couper le son | M | Son |
+| Lancer ou arrêter la pluie | P | Réglages |
+| Avancer d'une heure | T | Réglages |
 | Changer de vue | C | Vue |
 | Revenir au départ | R | Départ |
 
@@ -42,7 +44,9 @@ npm run dev
 | `src/moto/moteur.ts` | Régime et boîte de vitesses |
 | `src/son.ts` | Bruit du moteur, klaxon, roulement, chocs |
 | `src/moto/modele.ts` | Moto et conducteur en 3D |
-| `src/monde/` | Rue, bâtiments, textures, lumière |
+| `src/monde/soleil.ts` | Position réelle du soleil à Lomé, un 15 décembre |
+| `src/monde/ambiance.ts` | Ciel, heure, pluie, éclairage de nuit |
+| `src/monde/` | Rue, bâtiments, étals, textures, matériaux |
 | `src/camera.ts`, `src/commandes.ts`, `src/qualite.ts` | Vues, clavier et tactile, niveaux de qualité |
 
 Repère : x = est, z = sud, en mètres, comme dans le script de téléchargement OpenStreetMap.

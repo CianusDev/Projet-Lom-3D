@@ -51,6 +51,8 @@ export interface EtatMoto {
   acceleration: number;
   moteur: EtatMoteur;
   sol: Sol;
+  /** Eau au sol, de 0 à 1 : elle réduit l'adhérence et allonge le freinage. */
+  mouille: number;
   /** Vitesse du dernier choc pendant ce pas, en m/s ; 0 sinon. */
   choc: number;
   /** Vrai si la moto touchait déjà un obstacle au pas précédent. */
@@ -63,7 +65,7 @@ export function nouvelEtat(x = 1.8, z = 88, cap = 0): EtatMoto {
     x, z, cap, vitesse: 0, direction: 0, courbure: 0, inclinaison: 0,
     avant: 0, vAvant: 0, arriere: 0, vArriere: 0, acceleration: 0,
     moteur: nouveauMoteur(),
-    sol: solEn(x, z), choc: 0, contact: false, tempsArret: 0,
+    sol: solEn(x, z), mouille: 0, choc: 0, contact: false, tempsArret: 0,
   };
 }
 
@@ -80,7 +82,7 @@ export function avancer(e: EtatMoto, c: Commandes, dt: number): void {
   const v = Math.abs(e.vitesse);
   const relache = Math.abs(c.direction) < Math.abs(e.direction) || c.direction * e.direction < 0;
   e.direction += (c.direction - e.direction) * lissage(dt, relache ? 0.06 + 0.002 * v : 0.08 + 0.004 * v);
-  const adherence = sol.adherence * (1 - 0.35 * c.frein);
+  const adherence = sol.adherence * (1 - 0.3 * e.mouille) * (1 - 0.35 * c.frein);
   e.courbure = e.direction * Math.min(MOTO.courbureMax, adherence / Math.max(v * v, 0.01));
   e.cap -= e.vitesse * e.courbure * dt;
   const cible = -Math.atan((e.vitesse * v * e.courbure) / G);
@@ -108,7 +110,7 @@ function avancerVitesse(e: EtatMoto, c: Commandes, sol: Sol, dt: number): void {
   const moteur = couple * c.gaz * Math.min(MOTO.accelerationMax, MOTO.puissance / Math.max(v, 0.1));
   const pertes =
     sol.resistance + sol.resistanceVitesse * v + MOTO.trainee * v * v +
-    MOTO.freinMoteur * (1 - c.gaz) + sol.freinage * c.frein;
+    MOTO.freinMoteur * (1 - c.gaz) + sol.freinage * (1 - 0.35 * e.mouille) * c.frein;
   // Les pertes arrêtent la moto mais ne la font jamais reculer.
   e.vitesse = Math.max(0, v + (moteur - pertes) * dt);
 }

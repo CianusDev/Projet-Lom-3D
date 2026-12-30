@@ -1,8 +1,9 @@
 /** Bâtiments fictifs : commerces en rez-de-chaussée, un à trois niveaux, couleurs passées. */
 import * as THREE from 'three';
 import { choisir, hasard, Lot } from '../outils';
-import { PLACE, RUE } from './plan';
-import { NB_ENSEIGNES, textureEnduit, textureEnseignes, texturePiedMur } from './textures';
+import { materiauDecor } from './materiaux';
+import { NB_ZONES, PLACE, RUE, zoneDe } from './plan';
+import { NB_ENSEIGNES, textureEnduit, textureEnseignes, textureLueur, texturePiedMur } from './textures';
 
 const MURS = [0xe8d3a6, 0xd9b27a, 0xf0e6d2, 0xa9c4b4, 0xe2a98a, 0x9fbcd0, 0xd8cfc0, 0xe6c35c, 0xc98f74, 0xc4cfa6];
 const VOLETS = [0x2f5d8c, 0x2e6b4f, 0x7d3b2a, 0x6d6f70, 0x9a5a2c, 0x3d6f7a];
@@ -12,12 +13,12 @@ const POUSSIERE = 0xa87850;
 
 const translation = (x: number, y: number, z: number) => new THREE.Matrix4().makeTranslation(x, y, z);
 
-interface Lots { murs: Lot; enseignes: Lot; pieds: Lot; suivante: number }
+interface Lots { murs: Lot[]; enseignes: Lot; pieds: Lot; lueurs: Lot; suivante: number }
 
 /** Dessine un bâtiment dont la façade est en z = 0, tournée vers +z, et le corps derrière. */
 function batiment(lots: Lots, pose: THREE.Matrix4, l: number, p: number, graine: number): void {
   const r = hasard(graine);
-  const m = lots.murs;
+  const m = lots.murs[zoneDe(pose.elements[14])]!;
   m.matrice.copy(pose);
   const etages = choisir(r, [0, 1, 1, 1, 2, 2]);
   const mur = choisir(r, MURS);
@@ -54,6 +55,8 @@ function batiment(lots: Lots, pose: THREE.Matrix4, l: number, p: number, graine:
       m.boite(x, 1.45, -0.2, lo, 2.9, 0.06, volet, new THREE.Color(volet).lerp(new THREE.Color(POUSSIERE), 0.45));
       for (let k = 0; k < 9; k++) m.boite(x, 0.3 + k * 0.3, -0.15, lo, 0.05, 0.05, new THREE.Color(volet).multiplyScalar(0.7));
     } else {
+      // Boutique ouverte : l'intérieur s'éclaire à la tombée de la nuit.
+      m.eclat = 0.9;
       m.boite(x, 0.04, -fond / 2, lo, 0.08, fond, 0x8a8178);
       m.boite(x, 1.45, -fond + 0.03, lo, 2.9, 0.06, 0x4b4038);
       for (let e = 0; e < 3; e++) {
@@ -64,7 +67,13 @@ function batiment(lots: Lots, pose: THREE.Matrix4, l: number, p: number, graine:
           m.boite(x - lo / 2 + 0.3 + (k * (lo - 0.6)) / 6, y + hh / 2, -fond + 0.32, 0.26, hh, 0.3, choisir(r, MARCHANDISES));
         }
       }
+      m.eclat = 0.45;
       m.boite(x, 0.5, -0.65, lo * 0.7, 0.95, 0.5, choisir(r, [0x7a5232, 0x3f6d8a, 0xb0a490]), 0x5a4028);
+      m.eclat = 14;
+      m.boite(x, 2.84, -1, 0.9, 0.04, 0.07, 0xfff4dc);
+      m.eclat = 0;
+      lots.lueurs.matrice.copy(pose);
+      lots.lueurs.ajouter(new THREE.PlaneGeometry(lo + 1.6, 3.6).rotateX(-Math.PI / 2), translation(x, 0.02, 1.5), 0xffffff);
     }
   }
 
@@ -76,6 +85,7 @@ function batiment(lots: Lots, pose: THREE.Matrix4, l: number, p: number, graine:
   const i = lots.suivante++ % NB_ENSEIGNES;
   for (let k = 0; k < 4; k++) g.attributes.uv!.setY(k, 1 - (i + 1 - g.attributes.uv!.getY(k)) / NB_ENSEIGNES);
   lots.enseignes.matrice.copy(pose);
+  lots.enseignes.eclat = r() < 0.6 ? 0.55 : 0.04;
   lots.enseignes.ajouter(g, translation(0, 3.02 + he / 2, 0.13), 0xffffff);
   if (r() < 0.75) {
     const tole = choisir(r, TOLES);
@@ -98,7 +108,10 @@ function batiment(lots: Lots, pose: THREE.Matrix4, l: number, p: number, graine:
       const hf = balcon ? 2.1 : 1.35;
       const cy = y + (balcon ? 0.05 + hf / 2 : 1.55);
       m.boite(x, cy, 0.02, 1.35, hf + 0.2, 0.08, clair);
+      const habitee = r() < 0.4;
+      m.eclat = habitee ? 13 : 0;
       m.boite(x, cy, 0.05, 1.15, hf, 0.06, 0x2c3438);
+      m.eclat = 0;
       if (r() < 0.6) {
         for (const s of [-1, 1]) {
           m.boite(x + s * 0.29, cy, 0.1, 0.55, hf, 0.05, volet);
@@ -126,8 +139,10 @@ function batiment(lots: Lots, pose: THREE.Matrix4, l: number, p: number, graine:
   }
 }
 
-export function creerBatiments(): THREE.Group {
-  const lots: Lots = { murs: new Lot(), enseignes: new Lot(), pieds: new Lot(), suivante: 0 };
+export interface Batiments { groupe: THREE.Group; lueurs: THREE.MeshBasicMaterial }
+
+export function creerBatiments(): Batiments {
+  const lots: Lots = { murs: Array.from({ length: NB_ZONES }, () => new Lot()), enseignes: new Lot(), pieds: new Lot(), lueurs: new Lot(), suivante: 0 };
   const poser = (x: number, z: number, angle: number, l: number, p: number, g: number) =>
     batiment(lots, new THREE.Matrix4().makeRotationY(angle).setPosition(x, 0, z), l, p, g);
 
@@ -156,15 +171,23 @@ export function creerBatiments(): THREE.Group {
   }
 
   const groupe = new THREE.Group();
-  const murs = new THREE.Mesh(lots.murs.geometrie(), new THREE.MeshLambertMaterial({ vertexColors: true, map: textureEnduit() }));
-  murs.castShadow = murs.receiveShadow = true;
-  const enseignes = new THREE.Mesh(lots.enseignes.geometrie(), new THREE.MeshLambertMaterial({ map: textureEnseignes() }));
+  const matMurs = materiauDecor({ map: textureEnduit() });
+  for (const lot of lots.murs) {
+    const murs = new THREE.Mesh(lot.geometrie(), matMurs);
+    murs.castShadow = murs.receiveShadow = true;
+    groupe.add(murs);
+  }
+  const enseignes = new THREE.Mesh(lots.enseignes.geometrie(), materiauDecor({ map: textureEnseignes() }));
   enseignes.receiveShadow = true;
   const pieds = new THREE.Mesh(
     lots.pieds.geometrie(),
     new THREE.MeshBasicMaterial({ map: texturePiedMur(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }),
   );
   pieds.renderOrder = 5;
-  groupe.add(murs, enseignes, pieds);
-  return groupe;
+  // Lumière des boutiques sur le trottoir ; son opacité suit la nuit.
+  const matLueurs = new THREE.MeshBasicMaterial({ map: textureLueur(), color: 0xffa95a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -16 });
+  const lueurs = new THREE.Mesh(lots.lueurs.geometrie(), matLueurs);
+  lueurs.renderOrder = 7;
+  groupe.add(enseignes, pieds, lueurs);
+  return { groupe, lueurs: matLueurs };
 }
