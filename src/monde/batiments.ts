@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { choisir, hasard, Lot } from '../outils';
 import { PLACE, RUE } from './plan';
-import { NB_ENSEIGNES, textureEnduit, textureEnseignes } from './textures';
+import { NB_ENSEIGNES, textureEnduit, textureEnseignes, texturePiedMur } from './textures';
 
 const MURS = [0xe8d3a6, 0xd9b27a, 0xf0e6d2, 0xa9c4b4, 0xe2a98a, 0x9fbcd0, 0xd8cfc0, 0xe6c35c, 0xc98f74, 0xc4cfa6];
 const VOLETS = [0x2f5d8c, 0x2e6b4f, 0x7d3b2a, 0x6d6f70, 0x9a5a2c, 0x3d6f7a];
@@ -12,7 +12,7 @@ const POUSSIERE = 0xa87850;
 
 const translation = (x: number, y: number, z: number) => new THREE.Matrix4().makeTranslation(x, y, z);
 
-interface Lots { murs: Lot; enseignes: Lot; suivante: number }
+interface Lots { murs: Lot; enseignes: Lot; pieds: Lot; suivante: number }
 
 /** Dessine un bâtiment dont la façade est en z = 0, tournée vers +z, et le corps derrière. */
 function batiment(lots: Lots, pose: THREE.Matrix4, l: number, p: number, graine: number): void {
@@ -33,6 +33,9 @@ function batiment(lots: Lots, pose: THREE.Matrix4, l: number, p: number, graine:
   m.boite(0, h / 2, -fond - (p - fond) / 2, l, h, p - fond, mur, sombre);
   m.boite(0, (h + 2.9) / 2, -fond / 2, l, h - 2.9, fond, mur);
   m.boite(0, 0.06, 0.1, l, 0.12, 0.5, 0xb5aa9a, POUSSIERE);
+
+  lots.pieds.matrice.copy(pose);
+  lots.pieds.ajouter(new THREE.PlaneGeometry(l, 1.3).rotateX(-Math.PI / 2), translation(0, 0.014, 1), 0xffffff);
 
   const baies = Math.max(2, Math.round(l / 3.2));
   const lb = l / baies;
@@ -124,7 +127,7 @@ function batiment(lots: Lots, pose: THREE.Matrix4, l: number, p: number, graine:
 }
 
 export function creerBatiments(): THREE.Group {
-  const lots: Lots = { murs: new Lot(), enseignes: new Lot(), suivante: 0 };
+  const lots: Lots = { murs: new Lot(), enseignes: new Lot(), pieds: new Lot(), suivante: 0 };
   const poser = (x: number, z: number, angle: number, l: number, p: number, g: number) =>
     batiment(lots, new THREE.Matrix4().makeRotationY(angle).setPosition(x, 0, z), l, p, g);
 
@@ -157,6 +160,11 @@ export function creerBatiments(): THREE.Group {
   murs.castShadow = murs.receiveShadow = true;
   const enseignes = new THREE.Mesh(lots.enseignes.geometrie(), new THREE.MeshLambertMaterial({ map: textureEnseignes() }));
   enseignes.receiveShadow = true;
-  groupe.add(murs, enseignes);
+  const pieds = new THREE.Mesh(
+    lots.pieds.geometrie(),
+    new THREE.MeshBasicMaterial({ map: texturePiedMur(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }),
+  );
+  pieds.renderOrder = 5;
+  groupe.add(murs, enseignes, pieds);
   return groupe;
 }

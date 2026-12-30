@@ -6,6 +6,7 @@
  * le relief à travers une suspension, d'où les vibrations et les nids-de-poule.
  */
 import { hauteurEn, marge, solEn, type Sol } from '../monde/plan';
+import { avancerMoteur, nouveauMoteur, type EtatMoteur } from './moteur';
 
 export interface Commandes {
   /** 0 à 1 */ gaz: number;
@@ -47,6 +48,7 @@ export interface EtatMoto {
   arriere: number;
   vArriere: number;
   acceleration: number;
+  moteur: EtatMoteur;
   sol: Sol;
   /** Vitesse du dernier choc pendant ce pas, en m/s ; 0 sinon. */
   choc: number;
@@ -59,6 +61,7 @@ export function nouvelEtat(x = 1.8, z = 88, cap = 0): EtatMoto {
   return {
     x, z, cap, vitesse: 0, direction: 0, courbure: 0, inclinaison: 0,
     avant: 0, vAvant: 0, arriere: 0, vArriere: 0, acceleration: 0,
+    moteur: nouveauMoteur(),
     sol: solEn(x, z), choc: 0, contact: false, tempsArret: 0,
   };
 }
@@ -90,6 +93,7 @@ export function avancer(e: EtatMoto, c: Commandes, dt: number): void {
 
 function avancerVitesse(e: EtatMoto, c: Commandes, sol: Sol, dt: number): void {
   let v = e.vitesse;
+  const couple = avancerMoteur(e.moteur, v, c.gaz, dt);
   if (v < 0 || (v < 0.05 && c.frein > 0 && c.gaz === 0)) {
     // À l'arrêt, garder le frein fait reculer à la vitesse du pas.
     e.tempsArret += dt;
@@ -99,7 +103,7 @@ function avancerVitesse(e: EtatMoto, c: Commandes, sol: Sol, dt: number): void {
     return;
   }
   e.tempsArret = 0;
-  const moteur = c.gaz * Math.min(MOTO.accelerationMax, MOTO.puissance / Math.max(v, 0.1));
+  const moteur = couple * c.gaz * Math.min(MOTO.accelerationMax, MOTO.puissance / Math.max(v, 0.1));
   const pertes =
     sol.resistance + sol.resistanceVitesse * v + MOTO.trainee * v * v +
     MOTO.freinMoteur * (1 - c.gaz) + sol.freinage * c.frein;

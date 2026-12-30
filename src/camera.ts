@@ -42,9 +42,9 @@ export class CameraMoto {
       const cote = Math.sin(e.inclinaison) * 1.55;
       const h = 1.6 * Math.cos(e.inclinaison) + milieu;
       const sx = Math.sin(e.cap), cx = Math.cos(e.cap);
-      c.position.set(e.x - cx * cote - sx * 0.02, h, e.z + sx * cote - cx * 0.02);
+      c.position.set(e.x - cx * cote + sx * 0.14, h, e.z + sx * cote + cx * 0.14);
       const tangage = Math.atan2(e.avant - e.arriere, 1.27) * 0.6;
-      this.cible.set(c.position.x - sx * 10, h - 3.1 + tangage * 10, c.position.z - cx * 10);
+      this.cible.set(c.position.x - sx * 10, h - 3.6 + tangage * 10, c.position.z - cx * 10);
       c.up.set(0, 1, 0);
       c.lookAt(this.cible);
       c.rotateZ(e.inclinaison * 0.45);

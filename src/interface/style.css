@@ -89,11 +89,13 @@ input { width: 20px; height: 20px; accent-color: var(--jaune); }
 }
 #gaz { right: calc(22px + env(safe-area-inset-right)); bottom: calc(26px + env(safe-area-inset-bottom)); width: 98px; height: 98px; font-size: 22px; background: rgb(18 128 92 / .8); }
 #frein { right: calc(130px + env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom)); width: 76px; height: 76px; font-size: 17px; background: rgb(201 50 31 / .8); }
+#klaxon { position: absolute; right: calc(34px + env(safe-area-inset-right)); bottom: calc(136px + env(safe-area-inset-bottom)); min-width: 76px; min-height: 48px; border: 3px solid rgb(255 246 220 / .7); border-radius: 24px; background: rgb(29 23 18 / .6); color: #fff; font-size: 15px; touch-action: none; }
+#klaxon:active { background: var(--jaune); color: var(--encre); }
 #gaz.appui, #frein.appui { filter: brightness(1.35); transform: scale(.95); }
 /* En tactile, le compteur passe en haut à gauche pour laisser la place aux pouces. */
 .tactile #tableau { right: auto; left: max(14px, env(safe-area-inset-left)); bottom: auto; top: max(14px, env(safe-area-inset-top)); width: 104px; padding: 8px 8px 6px; }
 .tactile #vitesse { font-size: 30px; margin-top: -33px; }
-@media (max-width: 420px) { #outils > button, summary { padding: 0 11px; } }
+@media (max-width: 480px) { #outils { gap: 5px; } #outils > button, summary { padding: 0 9px; font-size: 15px; } .tactile #tableau { top: calc(max(14px, env(safe-area-inset-top)) + 54px); } }
 @media (max-aspect-ratio: 1/1) {
   #accueil { width: 100%; justify-content: flex-end; }
   h1 { font-size: clamp(30px, 10vw, 50px); }

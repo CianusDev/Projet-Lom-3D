@@ -16,20 +16,24 @@ export class Pilotage {
   /** Désactivé tant que l'écran d'accueil est affiché. */
   actif = false;
 
-  constructor(private readonly raccourcis: Record<string, () => void>) {
+  constructor(private readonly raccourcis: Record<string, () => void>, private readonly klaxon: (actif: boolean) => void) {
     addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || !this.actif) return;
       if (e.code in TOUCHES) {
         this.touches.add(e.code);
         e.preventDefault();
-      } else if (!e.repeat) this.raccourcis[e.code]?.();
+      } else if (e.code === 'KeyH') this.klaxon(true);
+      else if (!e.repeat) this.raccourcis[e.code]?.();
     });
-    addEventListener('keyup', (e) => this.touches.delete(e.code));
+    addEventListener('keyup', (e) => {
+      this.touches.delete(e.code);
+      if (e.code === 'KeyH') this.klaxon(false);
+    });
     addEventListener('blur', () => this.relacher());
     document.addEventListener('visibilitychange', () => this.relacher());
   }
 
-  brancherTactile(zone: HTMLElement, curseur: HTMLElement, gaz: HTMLElement, frein: HTMLElement): void {
+  brancherTactile(zone: HTMLElement, curseur: HTMLElement, gaz: HTMLElement, frein: HTMLElement, klaxon: HTMLElement): void {
     let doigt = -1;
     let x0 = 0;
     const bouger = (e: PointerEvent) => {
@@ -71,6 +75,11 @@ export class Pilotage {
         });
       }
     }
+    klaxon.addEventListener('pointerdown', (e) => {
+      klaxon.setPointerCapture(e.pointerId);
+      this.klaxon(true);
+    });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) klaxon.addEventListener(t, () => this.klaxon(false));
     // Empêche le menu contextuel sur appui long.
     addEventListener('contextmenu', (e) => e.preventDefault());
   }
@@ -88,6 +97,7 @@ export class Pilotage {
 
   private relacher(): void {
     this.touches.clear();
+    this.klaxon(false);
     this.tactile.gaz = this.tactile.frein = 0;
   }
 }

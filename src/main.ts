@@ -4,9 +4,11 @@ import { CameraMoto } from './camera';
 import { Pilotage } from './commandes';
 import { DIRECTION_SOLEIL, creerMonde, suivreSoleil } from './monde/rue';
 import { hauteurEn } from './monde/plan';
+import { textureOmbre } from './monde/textures';
 import { ModeleMoto } from './moto/modele';
 import { avancer, MOTO, nouvelEtat, type EtatMoto } from './moto/physique';
 import { Poussiere } from './moto/poussiere';
+import { SonMoto } from './son';
 import { Qualite, type Niveau } from './qualite';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -26,10 +28,10 @@ function lancer(): void {
   const camera = new CameraMoto();
   scene.add(modele.racine, poussiere.points);
 
-  // Ombre simple sous la moto quand les ombres portées sont coupées.
+  // Ombre de contact sous la moto, plus marquée quand les ombres portées sont coupées.
   const ombre = new THREE.Mesh(
-    new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2).scale(0.3, 1, 0.85),
-    new THREE.MeshBasicMaterial({ color: 0x1a120a, transparent: true, opacity: 0.36, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -16 }),
+    new THREE.PlaneGeometry(1.1, 2.5).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: textureOmbre(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -16 }),
   );
   ombre.position.y = 0.02;
   ombre.renderOrder = 6;
@@ -43,7 +45,7 @@ function lancer(): void {
   };
   const qualite = new Qualite(rendu, monde.soleil, (n) => {
     boutonsQualite.forEach((b) => (b.checked = b.value === n));
-    ombre.visible = n === 'bas';
+    ombre.material.opacity = n === 'bas' ? 1 : 0.6;
     redimensionner();
   });
   addEventListener('resize', redimensionner);
@@ -62,10 +64,27 @@ function lancer(): void {
   };
   const changerVue = () => {
     camera.vue = camera.vue === 'poursuite' ? 'conducteur' : 'poursuite';
-    modele.conducteur.visible = camera.vue === 'poursuite';
+    modele.tete.visible = camera.vue === 'poursuite';
   };
-  const pilotage = new Pilotage({ KeyR: recommencer, KeyC: changerVue });
-  pilotage.brancherTactile($('direction'), $('curseur'), $('gaz'), $('frein'));
+  // Le navigateur n'autorise le son qu'après un geste : tout est créé au clic de départ.
+  let audio: AudioContext | null = null;
+  let son: SonMoto | null = null;
+  let muet = false;
+  const reglerSon = () => {
+    if (son) son.sortie.gain.setTargetAtTime(muet ? 0 : 0.7, son.ctx.currentTime, 0.05);
+    $('son').textContent = muet ? 'Son coupé' : 'Son';
+    $('son').setAttribute('aria-pressed', String(!muet));
+  };
+  const basculerSon = () => {
+    muet = !muet;
+    reglerSon();
+  };
+  $('son').addEventListener('click', () => {
+    basculerSon();
+    $('son').blur();
+  });
+  const pilotage = new Pilotage({ KeyR: recommencer, KeyC: changerVue, KeyM: basculerSon }, (actif) => son?.klaxon(actif));
+  pilotage.brancherTactile($('direction'), $('curseur'), $('gaz'), $('frein'), $('klaxon'));
   $('vue').addEventListener('click', changerVue);
   $('replacer').addEventListener('click', recommencer);
   for (const id of ['vue', 'replacer']) $(id).addEventListener('click', () => $(id).blur());
@@ -74,6 +93,15 @@ function lancer(): void {
     $('accueil').inert = true;
     pilotage.actif = true;
     camera.replacer(etat);
+    try {
+      audio = new AudioContext();
+      son = new SonMoto(audio);
+    } catch (erreur) {
+      console.warn('Jeu lancé sans son', erreur);
+    }
+  });
+  document.addEventListener('visibilitychange', () => {
+    void (document.hidden ? audio?.suspend() : audio?.resume());
   });
   // Les boutons tactiles apparaissent dès le premier contact, même sur un ordinateur à écran tactile.
   addEventListener('pointerdown', (e) => {
@@ -99,17 +127,21 @@ function lancer(): void {
     while (reserve >= PAS) {
       Object.assign(avant, etat);
       avancer(etat, commandes, PAS);
-      if (etat.choc > 1.5) camera.choc(etat.choc);
+      if (etat.choc > 1.5) {
+        camera.choc(etat.choc);
+        son?.choc(etat.choc);
+      }
       reserve -= PAS;
     }
     interpoler(image, avant, etat, reserve / PAS);
+    son?.avancer(etat, commandes.gaz, dt);
 
     const d = MOTO.empattement / 2;
     const fx = Math.sin(image.cap) * d;
     const fz = Math.cos(image.cap) * d;
     modele.poser(image, hauteurEn(image.x - fx, image.z - fz), hauteurEn(image.x + fx, image.z + fz), commandes.frein, dt);
     poussiere.avancer(dt, image.x, image.z, image.cap, image.vitesse, image.sol.nom === 'terre', rendu.domElement.height * 0.9);
-    ombre.position.set(image.x - DIRECTION_SOLEIL.x * 0.25, 0.02, image.z - DIRECTION_SOLEIL.z * 0.25);
+    ombre.position.set(image.x - DIRECTION_SOLEIL.x * 0.1, 0.02, image.z - DIRECTION_SOLEIL.z * 0.1);
     ombre.rotation.y = image.cap;
 
     if (pilotage.actif) camera.avancer(image, dt);

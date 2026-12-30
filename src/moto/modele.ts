@@ -11,6 +11,11 @@ const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const HAUT = V(0, 1, 0);
 const DEMI = MOTO.empattement / 2;
 const R = MOTO.rayonRoue;
+const CUISSE = 0.434;
+const TIBIA = 0.476;
+const HANCHE = V(-0.1, 0.88, 0.2);
+const CHEVILLE_REPOS = V(-0.18, 0.37, 0.1);
+const CHEVILLE_SOL = V(-0.36, 0.1, 0.02);
 
 interface Matieres { [nom: string]: THREE.MeshStandardMaterial }
 
@@ -110,6 +115,13 @@ export class ModeleMoto {
   private readonly roueAvant: THREE.Group;
   private readonly roueArriere: THREE.Group;
   private readonly matieres = creerMatieres();
+  /** Séparée du corps : elle regarde dans les virages et disparaît en vue conducteur. */
+  readonly tete = new THREE.Group();
+  private readonly cuisse: THREE.Group;
+  private readonly tibia: THREE.Group;
+  private readonly pied: THREE.Group;
+  /** 0 = pied gauche sur le repose-pied, 1 = pied au sol. */
+  private appui = 0;
   private angleRoues = 0;
 
   constructor() {
@@ -173,10 +185,12 @@ export class ModeleMoto {
     c.galbe('pantalon', 0, 0.9, 0.24, 0.35, 0.24, 0.32);
     c.piece('chemise', new THREE.CapsuleGeometry(0.15, 0.3, 8, 20).scale(1.12, 1, 0.78), 0, 1.16, 0.15, -0.22);
     c.membre('chemise', V(-0.17, 1.37, 0.09), V(0.17, 1.37, 0.09), 0.072);
-    c.membre('peau', V(0, 1.38, 0.08), V(0, 1.5, 0.05), 0.05);
-    c.galbe('peau', 0, 1.57, 0.02, 0.17, 0.23, 0.2);
-    c.piece('casque', new THREE.SphereGeometry(0.142, 28, 18, 0, 2 * Math.PI, 0, 1.85).scale(0.95, 1, 1.08), 0, 1.61, 0.03, 0.12);
-    c.piece('visiere', new THREE.SphereGeometry(0.146, 20, 8, Math.PI * 1.18, Math.PI * 0.64, 1.25, 0.32).scale(0.95, 1, 1.12), 0, 1.61, 0.025);
+    const t = new Atelier();
+    const cou = V(0, 1.42, 0.07);
+    t.membre('peau', V(0, 1.38, 0.08), V(0, 1.5, 0.05), 0.05);
+    t.galbe('peau', 0, 1.57, 0.02, 0.17, 0.23, 0.2);
+    t.piece('casque', new THREE.SphereGeometry(0.142, 28, 18, 0, 2 * Math.PI, 0, 1.85).scale(0.95, 1, 1.08), 0, 1.61, 0.03, 0.12);
+    t.piece('visiere', new THREE.SphereGeometry(0.146, 20, 8, Math.PI * 1.18, Math.PI * 0.64, 1.25, 0.32).scale(0.95, 1, 1.12), 0, 1.61, 0.025);
     for (const s of [-1, 1]) {
       const epaule = V(s * 0.19, 1.36, 0.09);
       const coude = V(s * 0.33, 1.13, -0.03);
@@ -185,6 +199,7 @@ export class ModeleMoto {
       c.membre('peau', epaule.clone().lerp(coude, 0.55), coude, 0.045, 0.04);
       c.membre('peau', coude, main, 0.04, 0.03);
       c.galbe('peau', main.x, main.y, main.z, 0.08, 0.07, 0.1);
+      if (s < 0) continue; // la jambe gauche est articulée, voir plus bas
       const hanche = V(s * 0.1, 0.88, 0.2);
       const genou = V(s * 0.19, 0.74, -0.2);
       const cheville = V(s * 0.18, 0.37, 0.1);
@@ -193,6 +208,21 @@ export class ModeleMoto {
       c.galbe('semelle', s * 0.18, 0.325, 0.03, 0.095, 0.08, 0.27);
     }
     this.conducteur = c.monter(m);
+    const crane = t.monter(m);
+    crane.position.copy(cou).negate();
+    this.tete.position.copy(cou);
+    this.tete.add(crane);
+    const segment = (longueur: number, ra: number, rb: number) => {
+      const j = new Atelier();
+      j.membre('pantalon', V(0, 0, 0), V(0, longueur, 0), ra, rb);
+      return j.monter(m);
+    };
+    this.cuisse = segment(CUISSE, 0.092, 0.066);
+    this.tibia = segment(TIBIA, 0.064, 0.048);
+    const p = new Atelier();
+    p.galbe('semelle', 0, -0.045, -0.07, 0.095, 0.08, 0.27);
+    this.pied = p.monter(m);
+    this.conducteur.add(this.tete, this.cuisse, this.tibia, this.pied);
 
     this.roueAvant = creerRoue(m);
     this.roueArriere = creerRoue(m);
@@ -209,7 +239,12 @@ export class ModeleMoto {
     const milieu = (e.avant + e.arriere) / 2;
     const tangage = Math.atan2(e.avant - e.arriere, MOTO.empattement);
     this.racine.position.set(e.x, 0, e.z);
-    this.racine.rotation.set(0, e.cap, e.inclinaison);
+    // À l'arrêt, le pied gauche se pose et la moto s'appuie un peu de ce côté.
+    const arret = Math.abs(e.vitesse) < 0.9 ? 1 : 0;
+    this.appui += (arret - this.appui) * (1 - Math.exp(-dt * 9));
+    this.racine.rotation.set(0, e.cap, e.inclinaison + this.appui * 0.05);
+    this.poserJambe();
+    this.tete.rotation.set(0, -e.direction * 0.4, -e.inclinaison * 0.45);
     this.caisse.position.y = milieu;
     this.caisse.rotation.x = tangage;
     this.roueArriere.position.y = R + solArriere;
@@ -221,5 +256,23 @@ export class ModeleMoto {
     this.angleRoues -= (e.vitesse * dt) / R;
     this.roueAvant.rotation.x = this.roueArriere.rotation.x = this.angleRoues;
     this.matieres.feu!.emissiveIntensity = frein > 0 ? 3 : 0.25;
+  }
+
+  /** Place la jambe gauche entre la hanche et la cheville, genou vers l'avant. */
+  private poserJambe(): void {
+    const cheville = CHEVILLE_REPOS.clone().lerp(CHEVILLE_SOL, this.appui);
+    const axe = cheville.clone().sub(HANCHE);
+    const d = Math.min(axe.length(), CUISSE + TIBIA - 0.005);
+    axe.normalize();
+    const long = (CUISSE ** 2 - TIBIA ** 2 + d * d) / (2 * d);
+    const plie = Math.sqrt(Math.max(0, CUISSE ** 2 - long ** 2));
+    const avant = V(-0.25, 0.3, -1);
+    avant.addScaledVector(axe, -avant.dot(axe)).normalize();
+    const genou = HANCHE.clone().addScaledVector(axe, long).addScaledVector(avant, plie);
+    this.cuisse.position.copy(HANCHE);
+    this.cuisse.quaternion.setFromUnitVectors(HAUT, genou.clone().sub(HANCHE).normalize());
+    this.tibia.position.copy(genou);
+    this.tibia.quaternion.setFromUnitVectors(HAUT, cheville.clone().sub(genou).normalize());
+    this.pied.position.copy(cheville);
   }
 }

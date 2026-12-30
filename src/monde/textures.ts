@@ -266,3 +266,27 @@ export function textureCiel(): THREE.CanvasTexture {
     }
   });
 }
+
+/** Tache sombre et floue, pour les ombres de contact. */
+export function textureOmbre(): THREE.CanvasTexture {
+  return toile(64, 64, (c) => {
+    const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, 'rgba(24,15,8,.72)');
+    g.addColorStop(0.45, 'rgba(24,15,8,.42)');
+    g.addColorStop(1, 'rgba(24,15,8,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 64, 64);
+  });
+}
+
+/** Dégradé sombre au pied des façades : opaque côté mur (haut), transparent côté rue. */
+export function texturePiedMur(): THREE.CanvasTexture {
+  return toile(4, 64, (c) => {
+    const g = c.createLinearGradient(0, 0, 0, 64);
+    g.addColorStop(0, 'rgba(38,22,10,.62)');
+    g.addColorStop(0.3, 'rgba(38,22,10,.28)');
+    g.addColorStop(1, 'rgba(38,22,10,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 4, 64);
+  });
+}

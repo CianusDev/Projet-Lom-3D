@@ -10,4 +10,4 @@
 
 ## Images, modèles, sons et données
 
-Aucun élément importé pour l'instant. Les modèles et les textures sont produits par le code du projet, et les noms des enseignes sont inventés.
+Aucun élément importé pour l'instant. Les modèles, les textures et les sons sont produits par le code du projet, et les noms des enseignes sont inventés.
