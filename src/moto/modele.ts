@@ -280,6 +280,9 @@ export class ModeleMoto {
   }
 
   /** `e` est l'état interpolé pour l'image courante ; les hauteurs de sol sont celles sous chaque roue. */
+  /** Hauteur dont la selle a bougé, pour y asseoir un passager. */
+  get assise(): number { return this.caisse.position.y; }
+
   poser(e: EtatMoto, solAvant: number, solArriere: number, frein: number, nuit: number, dt: number): void {
     const milieu = (e.avant + e.arriere) / 2;
     const tangage = Math.atan2(e.avant - e.arriere, MOTO.empattement);

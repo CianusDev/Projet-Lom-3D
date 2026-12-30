@@ -1,11 +1,12 @@
 /** Dessine la circulation : une carrosserie et deux sortes de roues par appel, et les gens par la foule. */
 import * as THREE from 'three';
 import { TEMPS } from '../monde/materiaux';
+import { hasard } from '../outils';
 import { hauteurEn } from '../monde/plan';
 import { textureOmbre } from '../monde/textures';
-import type { NomModele } from '../personnages/donnees';
+import { groupe, type NomModele } from '../personnages/garderobe';
 import type { Foule, Personne } from '../personnages/foule';
-import { FORMES, formeRoue, formeRoueFine, ROUES } from './formes';
+import { fabriquer, formeRoue, formeRoueFine, ROUES, VOLANT, type Plaque } from './formes';
 import { GABARITS, SORTES, type Sorte, type Vehicule } from './trafic';
 
 export const CAPACITE = 40;
@@ -13,40 +14,69 @@ export const CAPACITE = 40;
 const TEINTES: Record<Sorte, number[]> = {
   zem: [0xa3191d, 0x1d2a63, 0x15171a, 0x8c1a1c, 0x1f5a3a, 0xb23a16],
   tricycle: [0x1f4f9a, 0xa3221e, 0x2c6b3d],
-  berline: [0xd9a514, 0xd9a514, 0xc9ccce, 0x7d1f22, 0x2b3c58, 0x9aa0a3, 0xe6e3da, 0x3c4a44],
+  berline: [0xc9ccce, 0x7d1f22, 0x2b3c58, 0x9aa0a3, 0xe6e3da, 0x3c4a44],
   break: [0xe4e2da, 0x23272b, 0x8f9598, 0x5b2226, 0x31465f, 0x6c6a55],
   camionnette: [0xe2dfd6, 0x2c4c78, 0x8a2a24, 0x5f6b52],
   minibus: [0xe4e0d2, 0xd8d3c2, 0x3f6f8f, 0xb9b28f],
+  triporteur: [0xd99a12, 0xe0a81c, 0xd99a12],
+  taxi: [0xdba516, 0xd49c10],
+  compacte: [0x7d1f22, 0xc9ccce, 0x2f5a86, 0x2e6b52, 0xb9a98a],
+  quatreQuatre: [0xe9e7df, 0x1c1f23, 0x6d6f69, 0x4b2a22],
+  camion: [0x2d5b8c, 0xb2371f, 0x3a6b45, 0xd8cfae],
 };
 const CONDUCTEURS: NomModele[] = ['conducteur', 'homme', 'conducteur', 'casquette', 'homme', 'conducteur', 'casquette'];
+const AU_VOLANT: NomModele[] = ['homme', 'casquette', 'homme', 'boubou'];
+const FINES: readonly Sorte[] = ['zem', 'tricycle', 'triporteur'];
+/** Au-delà, on ne distingue plus personne derrière une vitre. */
+const PORTEE_VOLANT = 38;
 const PASSAGERS: NomModele[] = ['jeune', 'homme', 'jeune', 'casquette'];
 
 function materiau(): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0 });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
     s.uniforms.uNuit = TEMPS.nuit;
     s.uniforms.uMouille = TEMPS.mouille;
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 fiche; attribute float freine; varying vec4 vFiche; varying float vFreine;')
+      .replace('#include <common>', '#include <common>\nattribute vec4 fiche; attribute float freine; attribute float usure; varying vec4 vFiche; varying float vFreine; varying vec4 vPlace;')
       .replace('#include <color_vertex>', `vColor = vec4(color, 1.);
         #ifdef USE_INSTANCING_COLOR
         vColor.rgb *= mix(vec3(1.), instanceColor.rgb, fiche.x);
         #endif
-        vFiche = fiche; vFreine = freine;`);
+        vFiche = fiche; vFreine = freine; vPlace = vec4(position, usure);`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uNuit; uniform float uMouille; varying vec4 vFiche; varying float vFreine;')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.95, .12, clamp(vFiche.w + uMouille * .2, 0., 1.));')
+      .replace('#include <common>', `#include <common>\nuniform float uNuit; uniform float uMouille; varying vec4 vFiche; varying float vFreine; varying vec4 vPlace;
+        float grain(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f);
+          vec4 h = fract(sin(vec4(dot(i, vec2(12.99, 78.23)), dot(i + vec2(1., 0.), vec2(12.99, 78.23)), dot(i + vec2(0., 1.), vec2(12.99, 78.23)), dot(i + 1., vec2(12.99, 78.23)))) * 43758.5);
+          return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
+        float vPoussiere;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        {
+          // Poussière de latérite : surtout en bas, en taches sur les surfaces planes, lavée par la pluie.
+          vec2 q = vPlace.zy * vec2(3.1, 4.7) + vPlace.w * 17. + vPlace.x;
+          float n = grain(q) * .6 + grain(q * 3.7) * .4;
+          float bas = 1. - smoothstep(.2, .95, vPlace.y + (n - .5) * .5);
+          vPoussiere = vFiche.x * clamp(bas * .75 + smoothstep(.55, .85, n) * .22, 0., 1.) * (.35 + .65 * vPlace.w) * (1. - .7 * uMouille);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .27, .15), vPoussiere * .8);
+          // Éraflures et peinture passée, différentes d'un véhicule à l'autre.
+          diffuseColor.rgb *= 1. - vFiche.x * .22 * smoothstep(.62, .7, grain(vPlace.zy * vec2(2.3, 11.) + vPlace.w * 41.)) * vPlace.w;
+        }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.95, .12, clamp(vFiche.w * (1. - .8 * vPoussiere) + uMouille * .2, 0., 1.));')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * (vFiche.y * uNuit + vFiche.z * vFreine);');
   };
   m.customProgramCacheKey = () => 'vehicule';
   return m;
 }
 
-interface Cavalier { p: Personne; pris: Vehicule | null; passager: boolean }
+const ROLES = ['guidon', 'passager', 'volant'] as const;
+type Role = (typeof ROLES)[number];
+interface Cavalier { p: Personne; pris: Vehicule | null; role: Role }
 
 export class RenduTrafic {
   readonly racine = new THREE.Group();
   private readonly caisses = {} as Record<Sorte, THREE.InstancedMesh>;
+  private readonly vitres = {} as Partial<Record<Sorte, THREE.InstancedMesh>>;
+  private readonly plaques = {} as Record<Sorte, Plaque[]>;
+  private readonly immatriculations: THREE.InstancedMesh;
   private readonly roues: THREE.InstancedMesh;
   private readonly rouesFines: THREE.InstancedMesh;
   private readonly ombres: THREE.InstancedMesh;
@@ -65,7 +95,9 @@ export class RenduTrafic {
 
   constructor(scene: THREE.Scene) {
     const mat = materiau();
+    const verre = new THREE.MeshStandardMaterial({ color: 0x0c1418, roughness: 0.06, transparent: true, opacity: 0.58, depthWrite: false });
     const lot = (g: THREE.BufferGeometry, n: number) => {
+      g.setAttribute('usure', new THREE.InstancedBufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage));
       g.setAttribute('freine', new THREE.InstancedBufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage));
       const x = new THREE.InstancedMesh(g, mat, n);
       x.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -76,10 +108,24 @@ export class RenduTrafic {
       return x;
     };
     for (const s of SORTES) {
-      this.caisses[s] = lot(FORMES[s](), CAPACITE);
+      const f = fabriquer(s);
+      this.plaques[s] = f.plaques;
+      if (f.vitres) {
+        const x = new THREE.InstancedMesh(f.vitres, verre, CAPACITE);
+        x.instanceMatrix = this.partager(s);
+        x.frustumCulled = false;
+        x.renderOrder = 3;
+        x.count = 0;
+        this.vitres[s] = x;
+        this.racine.add(x);
+      }
+      this.caisses[s] = lot(f.caisse, CAPACITE);
+      this.caisses[s].instanceMatrix = this.partager(s);
       // Créé d'avance : la couleur par véhicule fait partie du programme de la carte graphique.
       this.caisses[s].setColorAt(0, this.c.set(0xffffff));
     }
+    this.immatriculations = creerPlaques();
+    this.racine.add(this.immatriculations);
     this.roues = lot(formeRoue(), CAPACITE * 4);
     this.rouesFines = lot(formeRoueFine(), CAPACITE * 3);
     const couche = (map: THREE.Texture, options: THREE.MeshBasicMaterialParameters) => {
@@ -105,23 +151,32 @@ export class RenduTrafic {
     scene.add(this.racine);
   }
 
+  private readonly matrices = new Map<Sorte, THREE.InstancedBufferAttribute>();
+  /** La caisse et ses vitres suivent les mêmes positions. */
+  private partager(s: Sorte): THREE.InstancedBufferAttribute {
+    let a = this.matrices.get(s);
+    if (!a) this.matrices.set(s, (a = new THREE.InstancedBufferAttribute(new Float32Array(CAPACITE * 16), 16).setUsage(THREE.DynamicDrawUsage)));
+    return a;
+  }
+
   /** Prépare les conducteurs et passagers des deux-roues, une fois les personnages chargés. */
   private asseoir(foule: Foule): void {
-    const ajouter = (modele: NomModele, i: number, passager: boolean) => {
-      const femme = modele === 'jeune';
+    const ajouter = (modele: NomModele, i: number, role: Role) => {
+      const femme = groupe(modele) === 'f';
       const p = foule.ajouter({
-        modele, tenue: 1 + i * 7919 + Number(passager) * 104729, x: 0, z: 0, cap: 0, visible: false, porte: true,
-        clip: passager ? (femme ? 'f.passager' : 'h.passager') : 'h.conduit',
+        modele, tenue: 1 + i * 7919 + ROLES.indexOf(role) * 104729, x: 0, z: 0, cap: 0, visible: false, porte: true,
+        clip: role === 'passager' ? (femme ? 'f.passager' : 'h.passager') : role === 'volant' ? 'h.assis' : 'h.conduit',
       });
-      this.cavaliers.push({ p, pris: null, passager });
+      this.cavaliers.push({ p, pris: null, role });
     };
-    for (let i = 0; i < 34; i++) ajouter(CONDUCTEURS[i % CONDUCTEURS.length]!, i, false);
-    for (let i = 0; i < 18; i++) ajouter(PASSAGERS[i % PASSAGERS.length]!, i, true);
+    for (let i = 0; i < 34; i++) ajouter(CONDUCTEURS[i % CONDUCTEURS.length]!, i, 'guidon');
+    for (let i = 0; i < 18; i++) ajouter(PASSAGERS[i % PASSAGERS.length]!, i, 'passager');
+    for (let i = 0; i < 12; i++) ajouter(AU_VOLANT[i % AU_VOLANT.length]!, i, 'volant');
   }
 
   poser(vehicules: readonly Vehicule[], foule: Foule | null, camera: THREE.Vector3, nuit: number): void {
     if (foule && !this.cavaliers.length) this.asseoir(foule);
-    for (const x of [...Object.values(this.caisses), this.roues, this.rouesFines]) x.count = 0;
+    for (const x of [...Object.values(this.caisses), this.roues, this.rouesFines, this.immatriculations]) x.count = 0;
     let n = 0, e = 0;
     const presents = new Set(vehicules);
     for (const [v, gens] of this.sieges) if (!presents.has(v)) {
@@ -146,9 +201,18 @@ export class RenduTrafic {
       const teintes = TEINTES[v.sorte];
       caisse.setColorAt(i, this.c.set(teintes[(v.rang * 7) % teintes.length]!));
       (caisse.geometry.attributes.freine as THREE.InstancedBufferAttribute).setX(i, v.freine ? 1 : 0);
+      (caisse.geometry.attributes.usure as THREE.InstancedBufferAttribute).setX(i, ((v.rang * 37) % 100) / 100);
+      if (loin < 45) for (const q of this.plaques[v.sorte]) {
+        const lot = this.immatriculations, k = lot.count;
+        if (k >= lot.instanceMatrix.count) break;
+        this.n.makeRotationFromEuler(this.e.set(q.incline, q.arriere ? 0 : Math.PI, 0)).scale(this.t.set(q.l, q.l * (deux ? 0.62 : 0.5), 1)).setPosition(0, q.y, q.z);
+        lot.setMatrixAt(k, this.n.premultiply(this.m));
+        (lot.geometry.attributes.numero as THREE.InstancedBufferAttribute).setX(k, (v.rang * 11) % 64);
+        lot.count++;
+      }
 
       for (const r of ROUES[v.sorte]) {
-        const lot = deux || v.sorte === 'tricycle' ? this.rouesFines : this.roues;
+        const lot = FINES.includes(v.sorte) ? this.rouesFines : this.roues;
         this.e.set(-v.roule / r.r, r.braque ? v.braquage : 0, 0);
         this.n.compose(this.p.set(r.x, r.r, r.z), this.q.setFromEuler(this.e), this.t.set(r.l, r.r, r.r));
         lot.setMatrixAt(lot.count++, this.n.premultiply(this.m));
@@ -168,15 +232,21 @@ export class RenduTrafic {
         this.eclats.geometry.attributes.position!.setXYZ(e, f.x, f.y, f.z);
         this.eclats.geometry.attributes.color!.setXYZ(e++, k, avant ? k * 0.88 : k * 0.06, avant ? k * 0.62 : k * 0.03);
       }
-      if (deux || v.sorte === 'tricycle') this.cavaler(v, y);
+      this.cavaler(v, y, loin);
     }
     for (const x of [...Object.values(this.caisses), this.roues, this.rouesFines]) {
       x.visible = x.count > 0;
       if (!x.count) continue;
       x.instanceMatrix.needsUpdate = true;
-      x.geometry.attributes.freine!.needsUpdate = true;
+      x.geometry.attributes.freine!.needsUpdate = x.geometry.attributes.usure!.needsUpdate = true;
       if (x.instanceColor) x.instanceColor.needsUpdate = true;
     }
+    for (const s of SORTES) {
+      const x = this.vitres[s];
+      if (x) { x.count = this.caisses[s].count; x.visible = x.count > 0; }
+    }
+    this.immatriculations.visible = this.immatriculations.count > 0;
+    this.immatriculations.instanceMatrix.needsUpdate = this.immatriculations.geometry.attributes.numero!.needsUpdate = true;
     this.eclats.visible = e > 0;
     this.eclats.geometry.setDrawRange(0, e);
     for (const a of ['position', 'color']) this.eclats.geometry.attributes[a]!.needsUpdate = true;
@@ -188,13 +258,22 @@ export class RenduTrafic {
     this.faisceaux.instanceMatrix.needsUpdate = true;
   }
 
-  private cavaler(v: Vehicule, y: number): void {
+  private cavaler(v: Vehicule, y: number, loin: number): void {
     let gens = this.sieges.get(v);
+    const volant = VOLANT[v.sorte];
+    if (volant && loin > PORTEE_VOLANT) {
+      if (gens) {
+        for (const c of gens) { c.pris = null; c.p.visible = false; }
+        this.sieges.delete(v);
+      }
+      return;
+    }
     if (!gens) {
       if (!this.cavaliers.length) return;
       gens = [];
-      for (const passager of v.passager && v.sorte === 'zem' ? [false, true] : [false]) {
-        const libres = this.cavaliers.filter((c) => !c.pris && c.passager === passager);
+      const roles: Role[] = volant ? ['volant'] : v.passager && v.sorte === 'zem' ? ['guidon', 'passager'] : ['guidon'];
+      for (const role of roles) {
+        const libres = this.cavaliers.filter((c) => !c.pris && c.role === role);
         const c = libres[v.rang % Math.max(1, libres.length)];
         if (!c) continue;
         c.pris = v;
@@ -203,16 +282,58 @@ export class RenduTrafic {
       this.sieges.set(v, gens);
     }
     // Sur le tricycle, la selle est plus en avant que sur la moto.
-    const avance = v.sorte === 'tricycle' ? 0.5 : 0;
+    const avance = volant ? -volant.z : v.sorte === 'tricycle' ? 0.5 : 0, cote = volant?.x ?? 0;
     for (const { p } of gens) {
       p.visible = true;
-      p.x = v.x - Math.sin(v.cap) * avance;
-      p.z = v.z - Math.cos(v.cap) * avance;
-      p.y = y;
+      p.x = v.x - Math.sin(v.cap) * avance + Math.cos(v.cap) * cote;
+      p.z = v.z - Math.cos(v.cap) * avance - Math.sin(v.cap) * cote;
+      p.y = y + (volant?.y ?? 0);
       p.cap = v.cap;
       p.roulis = v.inclinaison;
     }
   }
+}
+
+/** Plaques à deux lignes, comme sur les photos de Lomé ; tous les numéros sont tirés au hasard. */
+function creerPlaques(): THREE.InstancedMesh {
+  const c = document.createElement('canvas');
+  c.width = c.height = 1024;
+  const x = c.getContext('2d')!;
+  const r = hasard(2028);
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  for (let i = 0; i < 64; i++) {
+    x.setTransform(1, 0, 0, 1, (i % 8) * 128, Math.floor(i / 8) * 128);
+    x.fillStyle = '#ece8dc';
+    x.fillRect(0, 0, 128, 128);
+    x.strokeStyle = '#23211e';
+    x.lineWidth = 4;
+    x.strokeRect(5, 5, 118, 118);
+    x.fillStyle = '#23211e';
+    x.font = '900 48px "Arial Narrow", Arial, sans-serif';
+    const lettre = () => 'ABCDEFGHJKLMNPRSTUVWXYZ'[Math.floor(r() * 23)]!;
+    x.fillText(`${lettre()}${lettre()}`, 46, 38);
+    x.font = '700 24px Arial, sans-serif';
+    x.fillText('TG', 100, 44);
+    x.font = '900 52px "Arial Narrow", Arial, sans-serif';
+    x.fillText(String(1000 + Math.floor(r() * 9000)), 64, 90);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  const n = CAPACITE * 2;
+  const g = new THREE.PlaneGeometry(1, 1);
+  g.setAttribute('numero', new THREE.InstancedBufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage));
+  const m = new THREE.MeshLambertMaterial({ map: t });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float numero;')
+      .replace('#include <uv_vertex>', 'vMapUv = (uv + vec2(mod(numero, 8.), 7. - floor(numero / 8.))) / 8.;');
+  };
+  const lot = new THREE.InstancedMesh(g, m, n);
+  lot.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  lot.frustumCulled = false;
+  lot.count = 0;
+  return lot;
 }
 
 function textureEclat(): THREE.CanvasTexture {

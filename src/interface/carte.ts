@@ -44,6 +44,9 @@ function fond(): HTMLCanvasElement {
 
 export class Carte {
   destination: { x: number; z: number } | null = null;
+  /** Destination d'une course : le joueur ne peut ni la changer ni l'effacer. */
+  private imposee = false;
+  clients: readonly { x: number; z: number }[] = [];
   private route: Point[] | null = null;
   private depuisRoute = 9;
   private portee = 60;
@@ -62,6 +65,7 @@ export class Carte {
     plus.addEventListener('click', () => this.zoomer(1.5));
     moins.addEventListener('click', () => this.zoomer(1 / 1.5));
     effacer.addEventListener('click', () => {
+      if (this.imposee) return;
       this.destination = this.route = null;
       this.dessinerGrande();
     });
@@ -128,7 +132,7 @@ export class Carte {
     el.addEventListener('pointerup', (e) => {
       const p = doigts.get(e.pointerId);
       doigts.delete(e.pointerId);
-      if (!p || doigts.size || bouge > 6) return;
+      if (!p || doigts.size || bouge > 6 || this.imposee) return;
       const x = this.centre.x + p.x / this.echelle, z = this.centre.z + p.y / this.echelle;
       if (x < ZONE.x0 || x > ZONE.x1 || z < ZONE.z0 || z > ZONE.z1) return;
       // La destination se pose sur la rue la plus proche : on peut toujours y aller.
@@ -146,6 +150,15 @@ export class Carte {
     }, { passive: false });
   }
 
+  /** Fixe la destination pendant une course ; null la retire. */
+  imposer(d: { x: number; z: number } | null): void {
+    if (!d && !this.imposee) return;
+    this.imposee = !!d;
+    this.destination = d;
+    this.route = null;
+    this.tracer();
+  }
+
   private tracer(): void {
     const d = this.destination;
     this.route = d && itineraire(this.ici.x, this.ici.z, d.x, d.z);
@@ -158,7 +171,7 @@ export class Carte {
     let arrive = false;
     if (this.destination) {
       this.depuisRoute += dt;
-      if (Math.hypot(this.destination.x - ici.x, this.destination.z - ici.z) < 9) {
+      if (!this.imposee && Math.hypot(this.destination.x - ici.x, this.destination.z - ici.z) < 9) {
         this.destination = this.route = null;
         arrive = true;
       } else if (this.depuisRoute > 0.7) this.tracer();
@@ -200,6 +213,10 @@ export class Carte {
       ey *= t;
       return [r + ex, cy + ey];
     };
+    for (const q of this.clients) if (Math.hypot(q.x - x, q.z - z) < this.portee * 1.2) {
+      const [px, py] = place(q.x, q.z);
+      this.pastille(c, px, py, 6 * u, '#12805c', 'C');
+    }
     if (moto) this.pastille(c, ...place(moto.x, moto.z), 6.5 * u, '#c9321f', 'M');
     if (this.destination) this.pastille(c, ...place(this.destination.x, this.destination.z), 7 * u, COULEURS.route, '★');
     const nord = place(x, z - 1e4);

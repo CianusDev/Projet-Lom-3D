@@ -20,13 +20,14 @@
       <dl class="clavier">
         <div><dt>Z Q S D</dt><dd>Conduire ou marcher (flèches aussi)</dd></div>
         <div><dt>Souris</dt><dd>Regarder autour, clic pour la capturer</dd></div>
+        <div><dt>1 2 3 / X</dt><dd>Annoncer un prix / refuser le client</dd></div>
         <div><dt>F</dt><dd>Monter ou descendre de la moto</dd></div>
         <div><dt>Maj / Espace</dt><dd>Courir / sauter, ou freiner</dd></div>
         <div><dt>G</dt><dd>Grande carte et destination</dd></div>
         <div><dt>H / C / R</dt><dd>Klaxon / vue / départ</dd></div>
         <div><dt>P / T</dt><dd>Pluie / heure suivante</dd></div>
       </dl>
-      <p class="doigts">Pouce gauche pour conduire ou marcher. Glisse à droite de l’écran pour regarder autour. Touche la mini-carte pour choisir une destination.</p>
+      <p class="doigts">Pouce gauche pour conduire ou marcher. Glisse à droite de l’écran pour regarder autour. Touche la mini-carte pour choisir une destination. Arrête-toi près d’un client pour discuter du prix.</p>
     </main>
 
     <div id="tableau">
@@ -39,7 +40,20 @@
 
     <button id="ouvrir-carte" type="button" aria-label="Ouvrir la grande carte"><canvas id="radar"></canvas></button>
     <p id="rue" aria-live="polite"></p>
-    <p id="annonce" role="status"></p>
+    <div id="annonce" role="status"><p id="annonce-titre"></p><p id="annonce-detail"></p></div>
+    <section id="caisse" aria-label="Course">
+      <output id="argent">0 F</output>
+      <div id="trajet" hidden>
+        <p id="vers"></p>
+        <p><span id="reste"></span><span id="prix"></span></p>
+        <div class="jauge" title="Confort du client"><i id="confort"></i></div>
+      </div>
+    </section>
+    <div id="dialogue">
+      <p id="replique" role="status"></p>
+      <p id="distance"></p>
+      <div id="offres"></div>
+    </div>
     <button id="agir" type="button" hidden><kbd>F</kbd> <span id="agir-texte">Descendre</span></button>
 
     <dialog id="carte" aria-label="Carte du quartier">

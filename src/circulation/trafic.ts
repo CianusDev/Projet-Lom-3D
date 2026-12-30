@@ -7,16 +7,21 @@
 import { marge } from '../monde/plan';
 import { impasse, secroisent, sorties, virage, VOIES, type Noeud, type Position, type Voie } from './reseau';
 
-export const SORTES = ['zem', 'tricycle', 'berline', 'break', 'camionnette', 'minibus'] as const;
+export const SORTES = ['zem', 'tricycle', 'triporteur', 'taxi', 'berline', 'compacte', 'break', 'quatreQuatre', 'camionnette', 'minibus', 'camion'] as const;
 export type Sorte = (typeof SORTES)[number];
 export interface Gabarit { longueur: number; largeur: number; allure: number; acceleration: number; masse: number; part: number }
 /** Mesures en mètres. `part` : fréquence dans la rue, estimée, à corriger par des habitants de Lomé. */
 export const GABARITS: Record<Sorte, Gabarit> = {
   zem: { longueur: 1.9, largeur: 0.7, allure: 1.15, acceleration: 2.6, masse: 210, part: 62 },
   tricycle: { longueur: 3.1, largeur: 1.25, allure: 0.8, acceleration: 1.3, masse: 500, part: 7 },
-  berline: { longueur: 4.4, largeur: 1.72, allure: 1, acceleration: 1.9, masse: 1200, part: 14 },
-  break: { longueur: 4.5, largeur: 1.8, allure: 1, acceleration: 1.8, masse: 1500, part: 8 },
-  camionnette: { longueur: 4.9, largeur: 1.8, allure: 0.9, acceleration: 1.5, masse: 1700, part: 5 },
+  triporteur: { longueur: 2.75, largeur: 1.25, allure: 0.85, acceleration: 1.4, masse: 450, part: 5 },
+  taxi: { longueur: 4.4, largeur: 1.72, allure: 1.05, acceleration: 2, masse: 1200, part: 7 },
+  berline: { longueur: 4.4, largeur: 1.72, allure: 1, acceleration: 1.9, masse: 1200, part: 5 },
+  compacte: { longueur: 3.6, largeur: 1.66, allure: 1, acceleration: 1.9, masse: 950, part: 5 },
+  quatreQuatre: { longueur: 4.7, largeur: 1.88, allure: 1, acceleration: 1.9, masse: 2100, part: 3 },
+  camion: { longueur: 5.95, largeur: 1.96, allure: 0.75, acceleration: 1, masse: 4200, part: 2 },
+  break: { longueur: 4.5, largeur: 1.8, allure: 1, acceleration: 1.8, masse: 1500, part: 4 },
+  camionnette: { longueur: 4.9, largeur: 1.8, allure: 0.9, acceleration: 1.5, masse: 1700, part: 3 },
   minibus: { longueur: 4.8, largeur: 1.85, allure: 0.9, acceleration: 1.4, masse: 1800, part: 4 },
 };
 
@@ -80,11 +85,10 @@ export class Trafic {
     const r = this.alea;
     let t = r() * SORTES.reduce((s, k) => s + GABARITS[k].part, 0);
     const sorte = SORTES.find((k) => (t -= GABARITS[k].part) <= 0) ?? 'zem';
-    const voiture = sorte !== 'zem' && sorte !== 'tricycle';
     const g = GABARITS[sorte];
     for (let essai = 0; essai < 14; essai++) {
       const voie = VOIES[Math.floor(r() * VOIES.length)]!;
-      if ((voiture || sorte === 'tricycle') && !voie.voitures) continue;
+      if (sorte !== 'zem' && !voie.voitures) continue;
       // Les grandes rues attirent plus de monde que les ruelles.
       if (r() > voie.vitesse / 8.5) continue;
       if (voie.trace.longueur < 8) continue;

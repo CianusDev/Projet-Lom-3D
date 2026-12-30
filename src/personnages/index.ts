@@ -26,6 +26,8 @@ interface Passant {
   prochaine: number;
   rang: number;
   marche: NomClip;
+  /** Point de la boucle à rejoindre d'abord, en ligne droite. */
+  rejoint?: { x: number; z: number } | null;
 }
 
 export interface Joueur { x: number; z: number; cap: number; vitesse: number }
@@ -73,7 +75,7 @@ function auHasard(heure: number): NomModele {
 /** Les gens fixes n'existent dans la foule que près du joueur ; plus loin, ce ne sont que des données. */
 const APPARAIT = 100, DISPARAIT = 115;
 
-interface Installe { f: Fixe; rang: number; p: Personne | null; prochain: number; angle: number }
+interface Installe { f: Fixe; rang: number; p: Personne | null; prochain: number; angle: number; absent?: number }
 
 const tirer = () => 1 + Math.floor(Math.random() * 1e6);
 
@@ -98,6 +100,10 @@ export class Personnages {
   private fixes: Installe[] = [];
   private readonly orateurs = new Map<number, { qui: Installe | null; fin: number }>();
   private revue = 0;
+  /** Clients pris en charge par une course. */
+  private readonly invites: Personne[] = [];
+  /** Celui qui discute du prix avec le joueur. */
+  interlocuteur: Personne | null = null;
   private vendeur: Passant | null = null;
   private tailleTenues = 0;
   private niveau: Niveau = 'moyen';
@@ -194,13 +200,19 @@ export class Personnages {
     const debut = this.temps === 0;
     this.temps += dt;
     const nombre = PASSANTS[this.niveau] * presence(heure, pluie, 'rue');
-    for (const q of this.passants) {
+    for (const q of [...this.passants]) {
       const loin = Math.hypot(q.p.x - j.x, q.p.z - j.z);
-      if (q.rang >= nombre) {
+      if (q.rang === Infinity && loin > 45) {
+        // Ancien client, déjà loin : il ne reviendra pas.
+        foule.retirer(q.p);
+        this.passants.splice(this.passants.indexOf(q), 1);
+        continue;
+      }
+      if (q.rang !== Infinity && q.rang >= nombre) {
         // On ne fait disparaître quelqu'un que loin du joueur.
         if (loin > 40) q.p.visible = false;
         if (!q.p.visible) continue;
-      } else if (!q.p.visible || loin > BULLE + 8) {
+      } else if (q.rang !== Infinity && (!q.p.visible || loin > BULLE + 8)) {
         q.p.visible = this.placer(q, j, debut, heure);
         if (!q.p.visible) continue;
         q.p.cap = NaN;
@@ -218,7 +230,7 @@ export class Personnages {
     if (this.revue <= 0) {
       this.revue = 0.5;
       for (const s of this.fixes) {
-        const l = Math.hypot(s.f.x - j.x, s.f.z - j.z), la = s.rang < (s.f.quand === 'marche' ? marche : rue);
+        const l = Math.hypot(s.f.x - j.x, s.f.z - j.z), la = s.rang < (s.f.quand === 'marche' ? marche : rue) && !(s.absent && this.temps < s.absent);
         if (!s.p && la && l < APPARAIT) {
           s.p = foule.ajouter({ modele: s.f.modele, tenue: s.f.tenue, x: s.f.x, z: s.f.z, y: hauteurEn(s.f.x, s.f.z), cap: s.f.cap, clip: s.f.clip, cadence: 0.9 + Math.random() * 0.2 });
           s.prochain = 2 + Math.random() * 8;
@@ -257,8 +269,8 @@ export class Personnages {
     if (f.ronde) return;
     if (f.client && surMoto && l < 26) {
       p.cap = tourner(p.cap, capVers(dx, dz), dt * 3);
-      if (l > 3) {
-        foule.jouer(p, g === 'f' ? 'f.appelle' : 'h.appelle');
+      if (l > 3 || p === this.interlocuteur) {
+        foule.jouer(p, p === this.interlocuteur ? (g === 'f' ? 'f.parle' : 'h.parle') : g === 'f' ? 'f.appelle' : 'h.appelle');
         s.prochain = this.temps + 1;
         return;
       }
@@ -326,12 +338,65 @@ export class Personnages {
       if (p.visible && Math.abs(p.x - x) < portee && Math.abs(p.z - z) < portee) sortie.push({ x: p.x, z: p.z, r: 0.24, vx: 0, vz: 0, masse: 70 });
     };
     for (const q of this.passants) ajouter(q.p);
+    for (const p of this.invites) if (!p.porte) ajouter(p);
     for (const f of this.fixes) if (f.p) ajouter(f.p);
     if (this.vendeur) ajouter(this.vendeur.p);
     return sortie;
   }
 
+  /** Clients visibles autour du joueur, pour la mini-carte et pour s'arrêter près d'eux. */
+  clients(): Personne[] {
+    return this.fixes.flatMap((s) => (s.f.client && s.p?.visible ? [s.p] : []));
+  }
+
+  /** Sort un client de la rue : la course s'occupe de lui, quelqu'un d'autre prendra sa place plus tard. */
+  prendre(p: Personne): void {
+    const s = this.fixes.find((q) => q.p === p);
+    if (!s) return;
+    s.p = null;
+    s.absent = this.temps + 150 + Math.random() * 120;
+    s.f = { ...s.f, tenue: tirer() };
+    this.invites.push(p);
+  }
+
+  /** Client retiré sans passer par la rue. */
+  oublier(p: Personne): void {
+    const i = this.invites.indexOf(p);
+    if (i >= 0) this.invites.splice(i, 1);
+  }
+
+  /** La course est finie : il rejoint la boucle de passants la plus proche et s'éloigne à pied. */
+  rendre(p: Personne, moto: { x: number; z: number; cap: number }): void {
+    this.oublier(p);
+    p.porte = false;
+    p.roulis = 0;
+    let mieux: { b: Boucle; d: number; x: number; z: number; l: number } | null = null;
+    for (const b of BOUCLES) for (let d = 0; d < b.longueur; d += 2) {
+      const s = surBoucle(b, d), a = Math.hypot(s.x - p.x, s.z - p.z);
+      // Descendu à gauche, il évite de retraverser la moto.
+      const droite = (s.x - moto.x) * Math.cos(moto.cap) - (s.z - moto.z) * Math.sin(moto.cap) > -0.4;
+      const l = a + (droite ? 8 : 0);
+      if (l < (mieux?.l ?? 60)) mieux = { b, d, x: s.x, z: s.z, l };
+    }
+    if (!mieux) { this.foule?.retirer(p); return; }
+    const q: Passant = { p, boucle: mieux.b, d: mieux.d, sens: Math.random() < 0.5 ? 1 : -1, ex: 0, ez: 0, pause: 0, prochaine: 30, rang: Infinity, marche: 'h.marche', rejoint: { x: mieux.x, z: mieux.z } };
+    choisirMarche(q);
+    this.passants.push(q);
+  }
+
   private marcher(q: Passant, j: Joueur, dt: number, foule: Foule): void {
+    if (q.rejoint) {
+      const dx = q.rejoint.x - q.p.x, dz = q.rejoint.z - q.p.z, l = Math.hypot(dx, dz);
+      const v = foule.vitesse(q.marche) * q.p.cadence * q.p.taille * q.p.allure.taille * dt;
+      foule.jouer(q.p, q.marche);
+      if (l > v + 0.05) {
+        q.p.x += (dx / l) * v;
+        q.p.z += (dz / l) * v;
+        q.p.cap = tourner(q.p.cap, capVers(dx, dz), dt * 6);
+        q.p.y = Math.max(-0.05, hauteurEn(q.p.x, q.p.z));
+        return;
+      }
+    }
     q.prochaine -= dt;
     if (q.pause > 0) {
       q.pause -= dt;
@@ -348,6 +413,12 @@ export class Personnages {
     if (marge(s.x + dx, s.z + dz) > ESPACE - 0.12) {
       s.x += dx;
       s.z += dz;
+    }
+    if (q.rejoint) {
+      // Il glisse peu à peu vers sa place dans la file.
+      q.ex = q.p.x - s.x;
+      q.ez = q.p.z - s.z;
+      q.rejoint = null;
     }
     [q.ex, q.ez] = this.ecarter(q.ex, q.ez, s.x, s.z, dt);
     q.p.x = s.x + q.ex;

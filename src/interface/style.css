@@ -45,8 +45,8 @@ dd { margin: 0; }
 .tactile .clavier { display: none; }
 .tactile .doigts { display: block; }
 
-#tableau, #outils, #tactile, #rue, #ouvrir-carte, #agir, #annonce { position: fixed; opacity: 0; visibility: hidden; transition: opacity .3s; }
-.en-jeu :is(#tableau, #outils, #rue, #ouvrir-carte, #agir, #annonce) { opacity: 1; visibility: visible; }
+#tableau, #outils, #tactile, #rue, #ouvrir-carte, #agir, #annonce, #caisse, #dialogue { position: fixed; opacity: 0; visibility: hidden; transition: opacity .3s; }
+.en-jeu :is(#tableau, #outils, #rue, #ouvrir-carte, #agir, #annonce, #caisse, #dialogue) { opacity: 1; visibility: visible; }
 .en-jeu #accueil { opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s; }
 
 #tableau {
@@ -78,6 +78,31 @@ dd { margin: 0; }
 kbd { display: inline-block; min-width: 26px; margin-right: 6px; padding: 1px 6px; background: var(--jaune); color: var(--encre); font: 900 16px/1.4 var(--lettres); text-align: center; }
 .tactile kbd { display: none; }
 #annonce { top: 22%; left: 0; right: 0; margin: 0; text-align: center; font-size: clamp(28px, 6vw, 46px); font-weight: 900; color: var(--jaune); text-shadow: 3px 3px 0 rgb(0 0 0 / .55); pointer-events: none; }
+#annonce p { margin: 0; }
+#annonce-detail { font-size: clamp(16px, 3vw, 21px); line-height: 1.3; padding: 0 16px; color: var(--creme); text-shadow: 2px 2px 0 rgb(0 0 0 / .6); }
+
+/* Argent et course en cours. */
+#caisse { top: max(14px, env(safe-area-inset-top)); left: max(20px, env(safe-area-inset-left)); width: 212px; pointer-events: none; }
+#argent { display: inline-block; padding: 3px 12px; background: var(--vert); border: 2px solid var(--jaune); color: var(--jaune); font-size: 24px; line-height: 1.25; font-weight: 900; font-variant-numeric: tabular-nums; }
+#trajet { margin-top: 8px; padding: 9px 12px 11px; background: rgb(29 23 18 / .82); }
+#trajet p { display: flex; justify-content: space-between; margin: 0; }
+#vers { font-size: 18px; line-height: 1.2; }
+#reste { font-size: 21px; font-weight: 900; color: var(--jaune); font-variant-numeric: tabular-nums; }
+#reste.alerte { color: #ff8d75; }
+.jauge { height: 9px; margin-top: 5px; background: rgb(255 246 220 / .22); }
+.jauge i { display: block; height: 100%; background: #46b98b; transition: width .2s; }
+.jauge i.alerte { background: #ff8d75; }
+#dialogue { z-index: 2; left: 50%; bottom: calc(max(18px, env(safe-area-inset-bottom)) + 72px); width: min(440px, 92vw); transform: translateX(-50%); text-align: center; pointer-events: none; }
+#dialogue p { margin: 0; }
+#dialogue p:empty { display: none; }
+#replique { display: inline-block; max-width: 100%; padding: 8px 16px; background: var(--creme); color: var(--encre); font-size: 19px; line-height: 1.25; }
+#distance { margin-top: 6px !important; font-size: 16px; text-shadow: 1px 1px 3px #000, 0 0 6px #000; }
+#offres { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+#offres button { min-height: 48px; padding: 0 14px; border: 0; background: var(--vert); color: #fff; font-size: 18px; font-weight: 900; pointer-events: auto; }
+#offres button:hover { background: #189a70; }
+#offres button[data-choix="4"] { background: rgb(29 23 18 / .88); }
+.negocie #agir { display: none; }
+.negocie #dialogue { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 8px); }
 .a-pied #tableau { opacity: 0; visibility: hidden; }
 .si-pied, .a-pied .si-moto { display: none; }
 .a-pied .si-pied { display: inline; }
@@ -142,7 +167,28 @@ input { width: 20px; height: 20px; accent-color: var(--jaune); }
 .tactile #vitesse { font-size: 25px; margin-top: -27px; }
 .tactile #tableau span { font-size: 12px; }
 .tactile #agir { bottom: calc(26px + env(safe-area-inset-bottom)); left: 46%; }
+.tactile #caisse { left: calc(max(14px, env(safe-area-inset-left)) + 224px); width: 158px; }
+.tactile #argent { font-size: 19px; }
+.tactile #trajet { margin-top: 5px; padding: 6px 9px 8px; }
+.tactile #vers { font-size: 15px; } .tactile #reste { font-size: 17px; }
+.tactile #dialogue { left: calc(50% - 12px); bottom: calc(82px + env(safe-area-inset-bottom)); width: min(370px, calc(100vw - 430px)); }
+.tactile.negocie #dialogue { bottom: calc(16px + env(safe-area-inset-bottom)); }
+.tactile #replique { font-size: 16px; padding: 6px 12px; }
+.tactile #offres button { padding: 0 11px; font-size: 17px; }
+@media (max-width: 620px) {
+  /* Téléphone debout : le guidon tactile raccourcit pour ne pas toucher le frein. */
+  .rail { left: calc(14px + env(safe-area-inset-left)); width: 128px; }
+  #curseur { width: 50px; height: 50px; margin: -25px; }
+  #frein { right: calc(122px + env(safe-area-inset-right)); width: 72px; height: 72px; }
+  #gaz { right: calc(16px + env(safe-area-inset-right)); }
+  .a-pied .rail { height: 128px; }
+  #annonce { top: 34%; }
+  .tactile #caisse { width: calc(100vw - 252px); max-width: 158px; }
+  .tactile #dialogue, .tactile.negocie #dialogue { left: 50%; width: calc(100vw - 24px); bottom: calc(272px + env(safe-area-inset-bottom)); }
+  .tactile.negocie #dialogue { bottom: calc(206px + env(safe-area-inset-bottom)); }
+}
 @media (max-width: 480px) {
+  .tactile #caisse { margin-top: 54px; }
   #outils { gap: 5px; } #outils > button, summary { padding: 0 9px; font-size: 15px; }
   .tactile :is(#ouvrir-carte, #tableau) { margin-top: 54px; } .tactile #rue { margin-top: 54px; }
   .tactile #agir { left: auto; right: 22px; transform: none; bottom: calc(210px + env(safe-area-inset-bottom)); }

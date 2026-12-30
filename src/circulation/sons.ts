@@ -2,10 +2,10 @@
 import { GABARITS, type Sorte, type Vehicule } from './trafic';
 
 const VOIX = 5;
-const HAUTEUR: Record<Sorte, number> = { zem: 1, tricycle: 0.8, berline: 0.62, break: 0.56, camionnette: 0.48, minibus: 0.5 };
+const HAUTEUR: Record<Sorte, number> = { zem: 1, tricycle: 0.8, berline: 0.62, break: 0.56, camionnette: 0.48, minibus: 0.5, triporteur: 0.85, taxi: 0.6, compacte: 0.66, quatreQuatre: 0.46, camion: 0.38 };
 /** Deux notes par klaxon, en hertz. */
 const KLAXON: Record<Sorte, [number, number]> = {
-  zem: [440, 447], tricycle: [410, 418], berline: [392, 494], break: [370, 466], camionnette: [330, 415], minibus: [349, 440],
+  zem: [440, 447], tricycle: [410, 418], berline: [392, 494], break: [370, 466], camionnette: [330, 415], minibus: [349, 440], triporteur: [430, 438], taxi: [392, 494], compacte: [420, 530], quatreQuatre: [340, 428], camion: [220, 277],
 };
 
 interface Voix { source: AudioBufferSourceNode; gain: GainNode; place: PannerNode; de: Vehicule | null; d: number }
