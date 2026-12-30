@@ -32,7 +32,7 @@ it('garde des modèles légers et des animations complètes', () => {
   }, 0);
   for (const m of MODELES) for (let k = 0; k < 60; k++) {
     expect(poids(m, k, false)).toBeLessThan(5200);
-    expect(poids(m, k, true)).toBeLessThan(1250);
+    expect(poids(m, k, true)).toBeLessThan(950);
   }
   const clips = sommaire.clips as Record<string, { vitesse: number }>;
   for (const f of FIXES) expect(clips[f.clip]).toBeDefined();

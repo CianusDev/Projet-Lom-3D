@@ -22,7 +22,7 @@ button, summary { font: inherit; cursor: pointer; }
 #accueil {
   position: fixed; inset: 0 auto 0 0; width: min(430px, 100%);
   padding: max(28px, env(safe-area-inset-top)) 32px max(28px, env(safe-area-inset-bottom)) max(32px, env(safe-area-inset-left));
-  display: flex; flex-direction: column; justify-content: center; gap: 20px;
+  display: flex; flex-direction: column; justify-content: safe center; gap: 20px; overflow-y: auto;
 }
 .enseigne {
   background: var(--vert); padding: 22px 24px 18px; border: 4px solid var(--jaune);
@@ -45,8 +45,8 @@ dd { margin: 0; }
 .tactile .clavier { display: none; }
 .tactile .doigts { display: block; }
 
-#tableau, #outils, #tactile, #rue { position: fixed; opacity: 0; visibility: hidden; transition: opacity .3s; }
-.en-jeu :is(#tableau, #outils, #rue) { opacity: 1; visibility: visible; }
+#tableau, #outils, #tactile, #rue, #ouvrir-carte, #agir, #annonce { position: fixed; opacity: 0; visibility: hidden; transition: opacity .3s; }
+.en-jeu :is(#tableau, #outils, #rue, #ouvrir-carte, #agir, #annonce) { opacity: 1; visibility: visible; }
 .en-jeu #accueil { opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s; }
 
 #tableau {
@@ -59,10 +59,37 @@ dd { margin: 0; }
 #vitesse { display: block; margin-top: -46px; font-size: 42px; line-height: 1; font-weight: 900; font-variant-numeric: tabular-nums; }
 #tableau span { font-size: 14px; }
 
-/* Plaque de rue : fond bleu, filet blanc. */
-#rue { left: max(20px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); margin: 0; padding: 7px 14px; background: #1b4a8c; border: 2px solid #fff; box-shadow: 0 0 0 3px #1b4a8c; color: #fff; pointer-events: none; }
+/* Mini-carte carrée, cernée comme une enseigne ; la plaque de rue bleue est posée dessous. */
+#ouvrir-carte {
+  --cote: 176px;
+  left: max(20px, env(safe-area-inset-left)); bottom: calc(max(18px, env(safe-area-inset-bottom)) + 44px);
+  width: var(--cote); height: var(--cote); padding: 0; border: 3px solid var(--creme); background: #6f6750; box-shadow: 0 0 0 3px var(--encre), 0 6px 16px rgb(0 0 0 / .35);
+}
+#radar { display: block; width: 100%; height: 100%; }
+#rue { left: calc(max(20px, env(safe-area-inset-left)) - 3px); bottom: max(15px, env(safe-area-inset-bottom)); min-width: 182px; margin: 0; padding: 6px 10px; background: #1b4a8c; border: 2px solid #fff; color: #fff; font-size: 15px; line-height: 1.2; text-align: center; white-space: nowrap; pointer-events: none; }
 #rue:empty { display: none; }
-.tactile #rue { bottom: auto; top: calc(max(14px, env(safe-area-inset-top)) + 6px); left: calc(max(14px, env(safe-area-inset-left)) + 118px); font-size: 14px; }
+#agir, #ouvrir-carte { z-index: 2; }
+#agir {
+  left: 50%; bottom: calc(max(18px, env(safe-area-inset-bottom)) + 8px); transform: translateX(-50%); min-height: 48px; padding: 0 18px;
+  border: 0; background: rgb(29 23 18 / .82); color: var(--creme); font-size: 18px;
+}
+#agir[hidden] { display: none; }
+#agir:hover { background: var(--vert); }
+kbd { display: inline-block; min-width: 26px; margin-right: 6px; padding: 1px 6px; background: var(--jaune); color: var(--encre); font: 900 16px/1.4 var(--lettres); text-align: center; }
+.tactile kbd { display: none; }
+#annonce { top: 22%; left: 0; right: 0; margin: 0; text-align: center; font-size: clamp(28px, 6vw, 46px); font-weight: 900; color: var(--jaune); text-shadow: 3px 3px 0 rgb(0 0 0 / .55); pointer-events: none; }
+.a-pied #tableau { opacity: 0; visibility: hidden; }
+.si-pied, .a-pied .si-moto { display: none; }
+.a-pied .si-pied { display: inline; }
+
+#carte { width: min(1100px, 96vw); height: 94dvh; max-width: none; max-height: none; padding: 14px; border: 4px solid var(--jaune); background: var(--encre); color: var(--creme); overflow: hidden; }
+#carte[open] { display: flex; flex-direction: column; gap: 12px; }
+#carte::backdrop { background: rgb(0 0 0 / .55); }
+#carte header { display: flex; align-items: center; gap: 8px; }
+#carte header p { margin: 0 auto 0 0; }
+#carte button { min-height: 44px; padding: 0 16px; border: 0; background: var(--vert); color: #fff; }
+.cadre { flex: 1; min-height: 0; }
+#plan { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
 #outils { z-index: 2; top: max(14px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); display: flex; gap: 8px; align-items: flex-start; }
 #outils > button, summary {
   min-height: 44px; padding: 0 16px; border: 0; background: rgb(29 23 18 / .78); color: var(--creme);
@@ -94,7 +121,7 @@ input { width: 20px; height: 20px; accent-color: var(--jaune); }
 }
 #curseur {
   position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px; border-radius: 50%;
-  background: var(--creme); transform: translateX(var(--x, 0)); opacity: .85;
+  background: var(--creme); transform: translate(var(--x, 0), var(--y, 0)); opacity: .85;
 }
 .appui #curseur { background: var(--jaune); opacity: 1; }
 #gaz, #frein {
@@ -105,19 +132,33 @@ input { width: 20px; height: 20px; accent-color: var(--jaune); }
 #klaxon { position: absolute; right: calc(34px + env(safe-area-inset-right)); bottom: calc(136px + env(safe-area-inset-bottom)); min-width: 76px; min-height: 48px; border: 3px solid rgb(255 246 220 / .7); border-radius: 24px; background: rgb(29 23 18 / .6); color: #fff; font-size: 15px; touch-action: none; }
 #klaxon:active { background: var(--jaune); color: var(--encre); }
 #gaz.appui, #frein.appui { filter: brightness(1.35); transform: scale(.95); }
-/* En tactile, le compteur passe en haut à gauche pour laisser la place aux pouces. */
-.tactile #tableau { right: auto; left: max(14px, env(safe-area-inset-left)); bottom: auto; top: max(14px, env(safe-area-inset-top)); width: 104px; padding: 8px 8px 6px; }
-.tactile #vitesse { font-size: 30px; margin-top: -33px; }
-@media (max-width: 480px) { #outils { gap: 5px; } #outils > button, summary { padding: 0 9px; font-size: 15px; } .tactile #tableau { top: calc(max(14px, env(safe-area-inset-top)) + 54px); } .tactile #rue { top: calc(max(14px, env(safe-area-inset-top)) + 60px); } }
+.a-pied .rail { height: 156px; border-radius: 50%; }
+.a-pied #klaxon { display: none; }
+.a-pied #gaz { font-size: 19px; }
+/* En tactile, la mini-carte et le compteur montent en haut à gauche pour laisser la place aux pouces. */
+.tactile #ouvrir-carte { --cote: 116px; bottom: auto; left: max(14px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top)); }
+.tactile #rue { bottom: auto; top: calc(max(14px, env(safe-area-inset-top)) + 122px); left: calc(max(14px, env(safe-area-inset-left)) - 3px); min-width: 122px; padding: 4px 6px; font-size: 12px; }
+.tactile #tableau { right: auto; left: calc(max(14px, env(safe-area-inset-left)) + 128px); bottom: auto; top: calc(max(14px, env(safe-area-inset-top)) - 3px); width: 84px; padding: 6px 6px 4px; }
+.tactile #vitesse { font-size: 25px; margin-top: -27px; }
+.tactile #tableau span { font-size: 12px; }
+.tactile #agir { bottom: calc(26px + env(safe-area-inset-bottom)); left: 46%; }
+@media (max-width: 480px) {
+  #outils { gap: 5px; } #outils > button, summary { padding: 0 9px; font-size: 15px; }
+  .tactile :is(#ouvrir-carte, #tableau) { margin-top: 54px; } .tactile #rue { margin-top: 54px; }
+  .tactile #agir { left: auto; right: 22px; transform: none; bottom: calc(210px + env(safe-area-inset-bottom)); }
+}
 @media (max-aspect-ratio: 1/1) {
-  #accueil { width: 100%; justify-content: flex-end; }
+  #accueil { width: 100%; justify-content: safe flex-end; }
   h1 { font-size: clamp(30px, 10vw, 50px); }
 }
 @media (max-height: 460px) {
+  #ouvrir-carte { --cote: 120px; }
+  #rue { min-width: 126px; }
   label { min-height: 40px; }
   #accueil { width: min(400px, 60%); gap: 12px; padding-block: 12px; }
   .enseigne { padding: 14px 18px 12px; }
   h1 { font-size: 34px; }
+  .clavier { display: none; }
   #demarrer { min-height: 50px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

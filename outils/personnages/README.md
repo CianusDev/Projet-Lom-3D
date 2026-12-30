@@ -26,7 +26,7 @@ Une personne, c'est un modèle (« marchande », « ecolier »…) et un numéro
 
 | Élément | Valeur |
 |---|---|
-| Triangles d'une personne entière | moins de 5 200 de près, moins de 1 250 de loin |
+| Triangles d'une personne entière | moins de 5 200 de près, moins de 950 de loin |
 | Os | 29, contre 80 à l'origine |
 | Images | 640 x 640, réduites à 384 en qualité basse et moyenne |
 

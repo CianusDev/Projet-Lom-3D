@@ -30,8 +30,13 @@ export interface Personne {
   /** Passage en douceur d'une animation à l'autre : ligne de départ et avancement. */
   ancienne: number;
   fondu: number;
+  /** Inclinaison sur le côté, en radians, pour ceux qui roulent. */
+  roulis?: number;
+  /** Vrai sur un véhicule : visible d'aussi loin que lui, sans ombre ronde aux pieds. */
+  porte?: boolean;
 }
 
+const AVANT = new THREE.Vector3(0, 0, 1);
 const FONDU = 0.3;
 /** Pièces trop petites pour être vues de loin ou pour que leur ombre compte. */
 const PETITES = /\.(lunettes|ecouteurs|bandeau|sacoche|sacEpaule)$/;
@@ -113,6 +118,7 @@ export class Foule {
   private readonly vue = new THREE.Frustum();
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
+  private readonly roulis = new THREE.Quaternion();
   private readonly p = new THREE.Vector3();
   private readonly e = new THREE.Vector3();
   private readonly boule = new THREE.Sphere(new THREE.Vector3(), 1.25);
@@ -227,6 +233,11 @@ export class Foule {
     this.lots.set(piece, l);
   }
 
+  private tourner(p: Personne): THREE.Quaternion {
+    this.q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, p.cap + Math.PI);
+    return p.roulis ? this.q.multiply(this.roulis.setFromAxisAngle(AVANT, -p.roulis)) : this.q;
+  }
+
   avancer(dt: number, camera: THREE.PerspectiveCamera): void {
     camera.updateMatrixWorld();
     this.vue.setFromProjectionMatrix(this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -245,12 +256,12 @@ export class Foule {
       p.fondu = Math.min(1, p.fondu + dt / FONDU);
       if (!p.visible) continue;
       const d = Math.hypot(p.x - camera.position.x, p.z - camera.position.z);
-      if (d > fin) continue;
+      if (d > (p.porte ? 140 : fin)) continue;
       this.boule.center.set(p.x, p.y + 1, p.z);
       // Tout près, on garde aussi ceux qui sont hors champ : leur ombre peut être visible.
       if (d > 6 && !this.vue.intersectsSphere(this.boule)) continue;
       const l = p.allure;
-      this.m.compose(this.p.set(p.x, p.y, p.z), this.q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, p.cap + Math.PI), this.e.setScalar(p.taille * l.taille));
+      this.m.compose(this.p.set(p.x, p.y, p.z), this.tourner(p), this.e.setScalar(p.taille * l.taille));
       const [a, b, f] = imagesDe(this.donnees.clips[p.clip], p.t);
       const enFondu = p.fondu < 1 && p.ancienne >= 0;
       const forme = l.coiffe + 4 * RANGS[p.clip[0] as keyof typeof RANGS];
@@ -265,7 +276,7 @@ export class Foule {
         aLook!.setXYZW(i, l.haut, l.bas, accent, l.teinte);
         aCorps!.setXYZW(i, l.corps[0], l.corps[1], l.corps[2], forme);
       }
-      if (ombres < this.ombres.instanceMatrix.count && d < 40) {
+      if (!p.porte && ombres < this.ombres.instanceMatrix.count && d < 40) {
         this.m.makeTranslation(p.x, p.y + 0.015, p.z);
         this.ombres.setMatrixAt(ombres++, this.m);
       }

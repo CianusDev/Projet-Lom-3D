@@ -575,6 +575,11 @@ def encolure(m, avatar, peau):
         return
     cou = 1.50 if avatar.startswith(('Female', 'Business_Female', 'Medical', 'Pilot')) else 1.555
     p, n, u, w = garder(t, t[0][:, 1].reshape(-1, 3).max(1) < cou)
+    # Vers le haut, on resserre autour du cou : le bord reste caché dans la nuque.
+    v = p - [0, 0, -0.045]
+    r, lim = np.hypot(v[:, 0], v[:, 2]), 0.2 - 0.155 * lisse(cou - 0.06, cou - 0.012, p[:, 1])
+    k = np.minimum(1, lim / np.maximum(r, 1e-6))
+    p = np.stack([v[:, 0] * k, p[:, 1], v[:, 2] * k - 0.045], 1)
     # Un peu en retrait, pour passer sous la peau de la tête choisie. `peau` : un point de bras ou de main sur l'image du corps.
     m.ajouter(p - n * 0.004, n, np.broadcast_to(np.array([*peau, CORPS]), (len(p), 3)), w)
 
@@ -654,7 +659,7 @@ FEMMES = ('Female_Party_02', 'Female_Adult_08', 'Medical_Female_01', 'Female_Adu
 
 
 TETES_F = ['Business_Female_01', 'Female_Adult_11', 'Female_Party_02', 'Medical_Female_01', 'Pilot_Female_02']
-CORPS_LODS, HAUTE = (1900, 450), (3400, 1900, 450)
+CORPS_LODS, HAUTE = (1900, 330), (3400, 1900, 330)
 # Nom : (forme, image, triangles de près puis de loin). Une image None : la pièce n'en lit aucune.
 PIECES = {
     # Corps d'homme.
@@ -669,32 +674,32 @@ PIECES = {
     'h.costume': (lambda: corps_h('Business_Male_05'), 'm016_body', CORPS_LODS),
     'h.boubou': (lambda: corps_h('Male_Adult_15'), 'm204_body', CORPS_LODS),
     # Têtes d'homme.
-    'h.tete1': (lambda: tete_seule('Male_Adult_12'), 'm007_head', (1900, 1000, 240)),
-    'h.tete2': (lambda: tete_seule('Construction_Male_03'), 'm102_head', (1000, 240)),
-    'h.tete3': (lambda: tete_seule('Business_Male_05'), 'm016_head', (1000, 240)),
-    'h.tete4': (lambda: tete_seule('Wood_Male_01'), 'm110_head', (1100, 260)),
-    'h.tete5': (lambda: tete_seule('Male_Adult_15'), 'm204_head', (1000, 240)),
-    'h.tete6': (lambda: tete_seule('Male_Adult_14'), 'm012_head', (1000, 240)),
-    'h.tete7': (lambda: tete_seule('Male_Adult_09'), 'm017_head', (1000, 240)),
+    'h.tete1': (lambda: tete_seule('Male_Adult_12'), 'm007_head', (1900, 1000, 160)),
+    'h.tete2': (lambda: tete_seule('Construction_Male_03'), 'm102_head', (1000, 160)),
+    'h.tete3': (lambda: tete_seule('Business_Male_05'), 'm016_head', (1000, 160)),
+    'h.tete4': (lambda: tete_seule('Wood_Male_01'), 'm110_head', (1100, 170)),
+    'h.tete5': (lambda: tete_seule('Male_Adult_15'), 'm204_head', (1000, 160)),
+    'h.tete6': (lambda: tete_seule('Male_Adult_14'), 'm012_head', (1000, 160)),
+    'h.tete7': (lambda: tete_seule('Male_Adult_09'), 'm017_head', (1000, 160)),
     # Corps de femme.
-    'f.pagneLong': (lambda: corps_f('Female_Party_02', 0.16, 0.022), 'f022_body', (2100, 520)),
-    'f.pagneMi': (lambda: corps_f('Female_Party_02', 0.42, 0.012), 'f022_body', (2100, 520)),
-    'f.ample': (lambda: corps_f('Female_Party_02', 0.10, 0.11), 'f022_body', (2100, 520)),
-    'f.tshirtPagne': (lambda: corps_f('Female_Adult_08', 0.20, 0.018), 'f008_body', (2100, 520)),
+    'f.pagneLong': (lambda: corps_f('Female_Party_02', 0.16, 0.022), 'f022_body', (2100, 380)),
+    'f.pagneMi': (lambda: corps_f('Female_Party_02', 0.42, 0.012), 'f022_body', (2100, 380)),
+    'f.ample': (lambda: corps_f('Female_Party_02', 0.10, 0.11), 'f022_body', (2100, 380)),
+    'f.tshirtPagne': (lambda: corps_f('Female_Adult_08', 0.20, 0.018), 'f008_body', (2100, 380)),
     'f.tunique': (lambda: corps_f('Medical_Female_01'), 'f152_body', CORPS_LODS),
     'f.tshirt': (lambda: corps_f('Female_Adult_08'), 'f008_body', CORPS_LODS),
     'f.haut': (lambda: corps_f('Female_Adult_17'), 'f006_body', CORPS_LODS),
     'f.chemise': (lambda: corps_f('Pilot_Female_02'), 'f169_body', CORPS_LODS),
-    'f.tete1': (lambda: tete_seule('Business_Female_01'), 'f014_head', (1100, 260)),
-    'f.tete2': (lambda: tete_seule('Female_Adult_11'), 'f011_head', (1100, 260)),
-    'f.tete3': (lambda: tete_seule('Female_Party_02'), 'f022_head', (1100, 260)),
-    'f.tete4': (lambda: tete_seule('Medical_Female_01'), 'f152_head', (1100, 260)),
-    'f.tete5': (lambda: tete_seule('Pilot_Female_02'), 'f169_head', (1100, 260)),
+    'f.tete1': (lambda: tete_seule('Business_Female_01'), 'f014_head', (1100, 170)),
+    'f.tete2': (lambda: tete_seule('Female_Adult_11'), 'f011_head', (1100, 170)),
+    'f.tete3': (lambda: tete_seule('Female_Party_02'), 'f022_head', (1100, 170)),
+    'f.tete4': (lambda: tete_seule('Medical_Female_01'), 'f152_head', (1100, 170)),
+    'f.tete5': (lambda: tete_seule('Pilot_Female_02'), 'f169_head', (1100, 170)),
     # Enfants.
-    'g.corps': (lambda: corps_h('Male_Child_02'), 'cm012_body', (1500, 380)),
-    'g.tete': (lambda: tete_seule('Male_Child_02'), 'cm012_head', (900, 220)),
-    'p.corps': (lambda: corps_h('Female_Child_02'), 'cf011_body', (1500, 380)),
-    'p.tete': (lambda: tete_seule('Female_Child_02'), 'cf011_head', (900, 220)),
+    'g.corps': (lambda: corps_h('Male_Child_02'), 'cm012_body', (1500, 280)),
+    'g.tete': (lambda: tete_seule('Male_Child_02'), 'cm012_head', (900, 150)),
+    'p.corps': (lambda: corps_h('Female_Child_02'), 'cf011_body', (1500, 280)),
+    'p.tete': (lambda: tete_seule('Female_Child_02'), 'cf011_head', (900, 150)),
     # Accessoires.
     'h.casque': (lambda: accessoire(casque), None, (700, 160)),
     'h.casquette': (lambda: accessoire(casquette), None, (400, 90)),
@@ -705,18 +710,18 @@ PIECES = {
     'h.sacDos': (lambda: accessoire(sac_a_dos, nu(*HOMMES)), None, (440, 110)),
     'h.sacoche': (lambda: accessoire(sacoche, nu(*HOMMES)), None, (240, 70)),
     'h.chariot': (lambda: accessoire(chariot), None, (400, 180)),
-    'f.foulardHaut': (lambda: coiffe('haut'), None, (650, 160)),
-    'f.foulardNuque': (lambda: coiffe('nuque'), None, (600, 150)),
+    'f.foulardHaut': (lambda: coiffe('haut'), None, (650, 110)),
+    'f.foulardNuque': (lambda: coiffe('nuque'), None, (600, 100)),
     'f.bandeau': (lambda: coiffe('bandeau'), None, (220, 80)),
     'f.paille': (lambda: accessoire(paille, dy=-0.075), None, (320, 90)),
     'f.lunettes': (lambda: accessoire(lunettes, (0.030, 1.612, 0.029)), None, (80, 30)),
-    'f.oranges': (lambda: accessoire(bassine, 'oranges'), None, (900, 220)),
-    'f.bananes': (lambda: accessoire(bassine, 'bananes'), None, (900, 220)),
-    'f.tomates': (lambda: accessoire(bassine, 'tomates'), None, (900, 220)),
-    'f.tissus': (lambda: accessoire(bassine, 'tissus'), None, (420, 180)),
-    'f.pains': (lambda: accessoire(bassine, 'pains'), None, (700, 200)),
-    'f.sachets': (lambda: accessoire(bassine, 'sachets'), None, (700, 200)),
-    'f.bebe': (dos_bebe, 'f011_head', (1100, 280)),
+    'f.oranges': (lambda: accessoire(bassine, 'oranges'), None, (900, 150)),
+    'f.bananes': (lambda: accessoire(bassine, 'bananes'), None, (900, 150)),
+    'f.tomates': (lambda: accessoire(bassine, 'tomates'), None, (900, 150)),
+    'f.tissus': (lambda: accessoire(bassine, 'tissus'), None, (420, 120)),
+    'f.pains': (lambda: accessoire(bassine, 'pains'), None, (700, 140)),
+    'f.sachets': (lambda: accessoire(bassine, 'sachets'), None, (700, 140)),
+    'f.bebe': (dos_bebe, 'f011_head', (1100, 190)),
     'f.sacEpaule': (lambda: accessoire(sac_epaule, nu(*FEMMES)), None, (300, 80)),
     'f.sacoche': (lambda: accessoire(sacoche, nu(*FEMMES), 1.0, 1.38), None, (240, 70)),
     'f.sacDos': (lambda: accessoire(sac_a_dos, nu(*FEMMES), 0.92, 1.40), None, (400, 110)),
