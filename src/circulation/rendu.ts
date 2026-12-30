@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { TEMPS } from '../monde/materiaux';
 import { hauteurEn } from '../monde/plan';
 import { textureOmbre } from '../monde/textures';
-import { TENUES, type NomModele } from '../personnages/donnees';
+import type { NomModele } from '../personnages/donnees';
 import type { Foule, Personne } from '../personnages/foule';
 import { FORMES, formeRoue, formeRoueFine, ROUES } from './formes';
 import { GABARITS, SORTES, type Sorte, type Vehicule } from './trafic';
@@ -108,10 +108,9 @@ export class RenduTrafic {
   /** Prépare les conducteurs et passagers des deux-roues, une fois les personnages chargés. */
   private asseoir(foule: Foule): void {
     const ajouter = (modele: NomModele, i: number, passager: boolean) => {
-      const choix = TENUES[modele];
       const femme = modele === 'jeune';
       const p = foule.ajouter({
-        modele, tenue: choix[(i * 5 + (i >> 2)) % choix.length]!, x: 0, z: 0, cap: 0, visible: false, porte: true,
+        modele, tenue: 1 + i * 7919 + Number(passager) * 104729, x: 0, z: 0, cap: 0, visible: false, porte: true,
         clip: passager ? (femme ? 'f.passager' : 'h.passager') : 'h.conduit',
       });
       this.cavaliers.push({ p, pris: null, passager });

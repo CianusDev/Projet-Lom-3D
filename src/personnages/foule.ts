@@ -1,16 +1,20 @@
 /**
- * Dessine beaucoup de personnages animés en quelques appels : un par modèle et par niveau de détail.
+ * Dessine beaucoup de personnages animés en peu d'appels : un par pièce (corps, tête, chapeau…) et par niveau de détail.
  * Les animations sont lues dans une texture par la carte graphique, sans calcul d'os sur le processeur.
  */
 import * as THREE from 'three';
 import { TEMPS } from '../monde/materiaux';
 import { textureOmbre } from '../monde/textures';
-import { ECHELLE_POS, imagesDe, type Donnees, type NomClip, type NomModele } from './donnees';
+import { ECHELLE_POS, imageDe, imagesDe, type Donnees, type NomClip, type NomPiece } from './donnees';
+import { composer, type Allure, type NomModele } from './garderobe';
+import { COULEUR_PARS, textureGammes, textureMotifs } from './tissus';
 
 export interface Personne {
   modele: NomModele;
-  /** Couche de la texture des tenues. */
+  /** N'importe quel entier : chaque numéro donne une autre allure, toujours la même. */
   tenue: number;
+  /** Pièces, étoffes et corpulence, tirées du modèle et de la tenue. */
+  allure: Allure;
   x: number;
   y: number;
   z: number;
@@ -21,6 +25,8 @@ export interface Personne {
   /** Secondes depuis le début du clip. */
   t: number;
   visible: boolean;
+  /** Vitesse de lecture des gestes : 1 = normale. */
+  cadence: number;
   /** Passage en douceur d'une animation à l'autre : ligne de départ et avancement. */
   ancienne: number;
   fondu: number;
@@ -32,11 +38,15 @@ export interface Personne {
 
 const AVANT = new THREE.Vector3(0, 0, 1);
 const FONDU = 0.3;
+/** Pièces trop petites pour être vues de loin ou pour que leur ombre compte. */
+const PETITES = /\.(lunettes|ecouteurs|bandeau|sacoche|sacEpaule)$/;
+const SANS_OMBRE = /\.(lunettes|ecouteurs|bandeau|sacoche|sacEpaule|casquette|calotte|foulard.*)$/;
+const RANGS = { h: 0, f: 1, g: 2, p: 3 } as const;
 /** Au-delà, on dessine le modèle léger, puis plus rien. */
 const LOIN = { bas: [7, 45], moyen: [11, 65], eleve: [18, 95] } as const;
 
 const SOMMET_PARS = /* glsl */ `
-attribute vec4 aOs; attribute vec4 aPoids; attribute vec4 aAnim;
+attribute vec4 aOs; attribute vec4 aPoids; attribute vec4 aAnim; attribute vec4 aCorps;
 uniform highp sampler2D uAnimations;
 mat4 osEn(int ligne, int o) {
   vec4 a = texelFetch(uAnimations, ivec2(o, ligne), 0), b = texelFetch(uAnimations, ivec2(o + 1, ligne), 0), c = texelFetch(uAnimations, ivec2(o + 2, ligne), 0);
@@ -62,6 +72,36 @@ mat4 peau() {
 }
 `;
 
+/** Corpulence, visage et cheveux, réglés sur le corps au repos, avant l'animation. */
+export const FORME_PARS = /* glsl */ `
+vec3 former(vec3 p, float matiere, vec4 corps) {
+  float groupe = floor(corps.w / 4. + .01), coiffe = corps.w - 4. * groupe;
+  if (groupe < 1.5) {
+    // Cheveux rentrés sous le casque, le chapeau ou le foulard.
+    if (matiere > .5 && matiere < 1.5 && coiffe > .5) {
+      vec3 c = coiffe > 2.5 ? vec3(0., 1.6, -.055) : vec3(0., 1.7 - .075 * groupe, .01);
+      vec3 v = p - c;
+      float r = length(v), lim = coiffe > 2.5 ? .105 : coiffe > 1.5 ? .106 : .122;
+      bool dessous = coiffe > 2.5 ? v.z < .07 && v.y > -.06 : v.y > (coiffe > 1.5 ? .02 : -.02);
+      if (dessous && r > lim) p = c + v * (lim / r);
+      // Sous le foulard, les cheveux longs se plaquent aussi contre la nuque.
+      float q = length(p.xz - vec2(0., -.045));
+      if (coiffe > 2.5 && p.y > 1.49 && p.y < 1.56 && p.z < .0 && q > .078) p.xz = vec2(0., -.045) + (p.xz - vec2(0., -.045)) * .078 / q;
+    }
+    float y = (p.y - 1.02) / .24, g = corps.x * exp(-y * y) * (1. - smoothstep(.22, .29, abs(p.x)));
+    p.x *= 1. + .8 * g;
+    p.z = (p.z + .02) * (1. + (p.z > -.02 ? 1.5 - .4 * groupe : .9) * g) - .02;
+  }
+  float cou = groupe < .5 ? 1.55 : groupe < 1.5 ? 1.485 : 1.2;
+  float t = smoothstep(cou, cou + .06, p.y) * step(abs(p.x), .32);
+  p = mix(p, vec3(p.x * corps.y * corps.z, cou + (p.y - cou) * corps.z, p.z * corps.z), t);
+  return p;
+}
+`;
+
+/** Ce que le sommet transmet au calcul de la couleur. */
+export const SOMMET_COULEUR = 'attribute highp vec4 aLook; varying vec3 vUvPiece; varying vec3 vCoul; flat varying float vMatiere; flat varying highp vec4 vLook;\n';
+
 export class Foule {
   readonly racine = new THREE.Group();
   readonly personnes: Personne[] = [];
@@ -69,10 +109,12 @@ export class Foule {
   /** Nombre de personnes dessinées à la dernière image. */
   dessinees = 0;
   private change = false;
-  private readonly lots = new Map<NomModele, [THREE.InstancedMesh, THREE.InstancedMesh]>();
+  private readonly lots = new Map<NomPiece, [THREE.InstancedMesh, THREE.InstancedMesh]>();
   private readonly matieres: THREE.Material[] = [];
   private readonly ombres: THREE.InstancedMesh;
-  private readonly uTenues: { value: THREE.DataArrayTexture | null } = { value: null };
+  private readonly uPeaux: { value: THREE.DataArrayTexture | null } = { value: null };
+  /** Réglages de couleur, partagés avec le conducteur de la moto. */
+  readonly couleurs: Record<string, THREE.IUniform>;
   private readonly vue = new THREE.Frustum();
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
@@ -82,9 +124,10 @@ export class Foule {
   private readonly boule = new THREE.Sphere(new THREE.Vector3(), 1.25);
 
   constructor(private readonly donnees: Donnees, capaciteOmbres = 160) {
+    this.couleurs = { uPeaux: this.uPeaux, uMotifs: { value: textureMotifs() }, uGammes: { value: textureGammes() }, uMouille: TEMPS.mouille };
     for (const pres of [true, false]) {
-      const uniformes = { uAnimations: { value: donnees.animations }, uTenues: this.uTenues, uMouille: TEMPS.mouille };
-      const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+      const uniformes = { uAnimations: { value: donnees.animations }, ...this.couleurs };
+      const m = new THREE.MeshLambertMaterial();
       const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
       const o = new THREE.MeshDistanceMaterial();
       for (const x of [m, d, o] as THREE.Material[]) {
@@ -92,12 +135,12 @@ export class Foule {
         x.onBeforeCompile = (s) => {
           Object.assign(s.uniforms, uniformes);
           s.vertexShader = s.vertexShader
-            .replace('#include <common>', `#include <common>\n${SOMMET_PARS}${x === m ? 'varying vec3 vTenue;' : ''}`)
+            .replace('#include <common>', `#include <common>\nattribute vec4 aCoul;\n${SOMMET_PARS}${FORME_PARS}${x === m ? SOMMET_COULEUR : ''}`)
             .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = mat3(peau()) * normal;')
-            .replace('#include <begin_vertex>', `vec3 transformed = (peau() * vec4(position * ${ECHELLE_POS.toFixed(7)}, 1.)).xyz;${x === m ? 'vTenue = vec3(uv, aAnim.w);' : ''}`);
+            .replace('#include <begin_vertex>', `float matiere = floor(aCoul.a * 255. + .5); vec3 transformed = (peau() * vec4(former(position * ${ECHELLE_POS.toFixed(7)}, matiere, aCorps), 1.)).xyz;${x === m ? 'vUvPiece = vec3(uv, aAnim.w); vCoul = aCoul.rgb; vMatiere = matiere; vLook = aLook;' : ''}`);
           if (x === m) s.fragmentShader = s.fragmentShader
-            .replace('#include <common>', '#include <common>\nuniform mediump sampler2DArray uTenues; uniform float uMouille; varying vec3 vTenue;')
-            .replace('#include <map_fragment>', 'diffuseColor.rgb *= texture(uTenues, vTenue).rgb * (1. - .16 * uMouille);');
+            .replace('#include <common>', `#include <common>\n${COULEUR_PARS}`)
+            .replace('#include <map_fragment>', 'diffuseColor.rgb *= couleurPiece();');
         };
         x.customProgramCacheKey = () => `foule${x.type}${pres}`;
         this.matieres.push(x);
@@ -114,17 +157,22 @@ export class Foule {
     this.racine.add(this.ombres);
   }
 
-  /** Remplace la texture des tenues, par exemple quand la qualité change. */
+  /** Remplace les images des pièces, par exemple quand la qualité change. */
   habiller(t: THREE.DataArrayTexture): void {
-    this.uTenues.value?.dispose();
-    this.uTenues.value = t;
+    this.uPeaux.value?.dispose();
+    this.uPeaux.value = t;
   }
 
   ajouter(p: Pick<Personne, 'modele' | 'tenue' | 'x' | 'z' | 'cap' | 'clip'> & Partial<Personne>): Personne {
-    const complete: Personne = { y: 0, taille: 1, t: Math.random() * 10, visible: true, ancienne: -1, fondu: 1, ...p };
+    const complete: Personne = { allure: composer(p.modele, p.tenue), y: 0, taille: 1, t: Math.random() * 10, visible: true, cadence: 1, ancienne: -1, fondu: 1, ...p };
     this.personnes.push(complete);
     this.change = true;
     return complete;
+  }
+
+  retirer(p: Personne): void {
+    const i = this.personnes.indexOf(p);
+    if (i >= 0) this.personnes.splice(i, 1);
   }
 
   /** Change d'animation avec un court fondu. */
@@ -150,32 +198,39 @@ export class Foule {
     return this.donnees.clips[clip].vitesse;
   }
 
-  /** Prévoit assez de place pour toutes les personnes de ce modèle. */
-  private agrandir(modele: NomModele): void {
-    let l = this.lots.get(modele);
-    const besoin = this.personnes.reduce((n, p) => n + Number(p.modele === modele), 0);
+  /** Donne une autre allure à quelqu'un, par exemple quand un passant réapparaît plus loin. */
+  changer(p: Personne, modele: NomModele, tenue: number): void {
+    p.modele = modele;
+    p.tenue = tenue;
+    p.allure = composer(modele, tenue);
+    this.change = true;
+  }
+
+  /** Prévoit assez de place pour toutes les personnes qui portent cette pièce. */
+  private agrandir(piece: NomPiece, besoin: number): void {
+    let l = this.lots.get(piece);
     if (l && l[0].instanceMatrix.count >= besoin) return;
     if (l) for (const x of l) { this.racine.remove(x); x.geometry.dispose(); x.dispose(); }
+    const place = Math.ceil(besoin * 1.5) + 2;
     l = [0, 1].map((n) => {
       // Une géométrie propre à ce lot : elle partage les sommets, mais porte ses attributs d'instance.
-      const source = this.donnees.geometrie(modele, n as 0 | 1);
+      const source = this.donnees.geometrie(piece, n ? 0 : 1);
       const g = new THREE.BufferGeometry();
       g.setIndex(source.index);
       for (const [nom, a] of Object.entries(source.attributes)) g.setAttribute(nom, a);
-      const anim = new THREE.InstancedBufferAttribute(new Float32Array(besoin * 4), 4);
-      anim.setUsage(THREE.DynamicDrawUsage);
-      g.setAttribute('aAnim', anim);
-      const mesh = new THREE.InstancedMesh(g, this.matieres[n * 3], besoin);
+      for (const nom of ['aAnim', 'aLook', 'aCorps']) g.setAttribute(nom, new THREE.InstancedBufferAttribute(new Float32Array(place * 4), 4).setUsage(THREE.DynamicDrawUsage));
+      const mesh = new THREE.InstancedMesh(g, this.matieres[n * 3], place);
       mesh.customDepthMaterial = this.matieres[n * 3 + 1];
       mesh.customDistanceMaterial = this.matieres[n * 3 + 2];
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.frustumCulled = false;
-      mesh.castShadow = n === 0;
+      mesh.castShadow = n === 0 && !SANS_OMBRE.test(piece);
       mesh.receiveShadow = true;
+      mesh.count = 0;
       this.racine.add(mesh);
       return mesh;
     }) as [THREE.InstancedMesh, THREE.InstancedMesh];
-    this.lots.set(modele, l);
+    this.lots.set(piece, l);
   }
 
   private tourner(p: Personne): THREE.Quaternion {
@@ -190,12 +245,14 @@ export class Foule {
     for (const l of this.lots.values()) l[0].count = l[1].count = 0;
     if (this.change) {
       this.change = false;
-      for (const modele of new Set(this.personnes.map((p) => p.modele))) this.agrandir(modele);
+      const besoins = new Map<NomPiece, number>();
+      for (const p of this.personnes) for (const { nom } of p.allure.pieces) besoins.set(nom, (besoins.get(nom) ?? 0) + 1);
+      for (const [nom, n] of besoins) this.agrandir(nom, n);
     }
     let ombres = 0;
     this.dessinees = 0;
     for (const p of this.personnes) {
-      p.t += dt;
+      p.t += dt * p.cadence;
       p.fondu = Math.min(1, p.fondu + dt / FONDU);
       if (!p.visible) continue;
       const d = Math.hypot(p.x - camera.position.x, p.z - camera.position.z);
@@ -203,14 +260,22 @@ export class Foule {
       this.boule.center.set(p.x, p.y + 1, p.z);
       // Tout près, on garde aussi ceux qui sont hors champ : leur ombre peut être visible.
       if (d > 6 && !this.vue.intersectsSphere(this.boule)) continue;
-      const mesh = this.lots.get(p.modele)![d < pres ? 0 : 1];
-      const i = mesh.count++;
-      this.m.compose(this.p.set(p.x, p.y, p.z), this.tourner(p), this.e.setScalar(p.taille));
-      mesh.setMatrixAt(i, this.m);
+      const l = p.allure;
+      this.m.compose(this.p.set(p.x, p.y, p.z), this.tourner(p), this.e.setScalar(p.taille * l.taille));
       const [a, b, f] = imagesDe(this.donnees.clips[p.clip], p.t);
-      const anim = mesh.geometry.attributes.aAnim as THREE.InstancedBufferAttribute;
-      if (p.fondu < 1 && p.ancienne >= 0) anim.setXYZW(i, p.ancienne, a, p.fondu * p.fondu * (3 - 2 * p.fondu), p.tenue);
-      else anim.setXYZW(i, a, b, f, p.tenue);
+      const enFondu = p.fondu < 1 && p.ancienne >= 0;
+      const forme = l.coiffe + 4 * RANGS[p.clip[0] as keyof typeof RANGS];
+      for (const { nom, accent } of l.pieces) {
+        if (d > pres && PETITES.test(nom)) continue;
+        const mesh = this.lots.get(nom)![d < pres ? 0 : 1];
+        const i = mesh.count++;
+        mesh.setMatrixAt(i, this.m);
+        const { aAnim, aLook, aCorps } = mesh.geometry.attributes as Record<string, THREE.InstancedBufferAttribute>;
+        if (enFondu) aAnim!.setXYZW(i, p.ancienne, a, p.fondu * p.fondu * (3 - 2 * p.fondu), imageDe(nom));
+        else aAnim!.setXYZW(i, a, b, f, imageDe(nom));
+        aLook!.setXYZW(i, l.haut, l.bas, accent, l.teinte);
+        aCorps!.setXYZW(i, l.corps[0], l.corps[1], l.corps[2], forme);
+      }
       if (!p.porte && ombres < this.ombres.instanceMatrix.count && d < 40) {
         this.m.makeTranslation(p.x, p.y + 0.015, p.z);
         this.ombres.setMatrixAt(ombres++, this.m);
@@ -221,7 +286,7 @@ export class Foule {
       mesh.visible = mesh.count > 0;
       if (!mesh.count) continue;
       mesh.instanceMatrix.needsUpdate = true;
-      mesh.geometry.attributes.aAnim!.needsUpdate = true;
+      for (const nom of ['aAnim', 'aLook', 'aCorps']) mesh.geometry.attributes[nom]!.needsUpdate = true;
     }
     this.ombres.count = ombres;
     this.ombres.instanceMatrix.needsUpdate = true;
