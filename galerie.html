@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Personnages de Lomé</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #d9cdb8; color: #2a2119; font: 16px/1.4 system-ui, sans-serif; overflow: hidden; }
+      canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+      nav { position: fixed; inset: auto 0 0; display: flex; gap: 8px; padding: 12px; padding-bottom: max(12px, env(safe-area-inset-bottom)); overflow-x: auto; }
+      button { font: inherit; flex: none; min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: #fffaf0; color: inherit; cursor: pointer; }
+      button[aria-pressed='true'] { background: #1f5f4a; color: #fff; }
+      button:focus-visible { outline: 3px solid #1f5f4a; outline-offset: 2px; }
+      p { position: fixed; top: 12px; left: 16px; right: 16px; margin: 0; }
+    </style>
+  </head>
+  <body>
+    <canvas id="vue" aria-label="Personnages en 3D"></canvas>
+    <p id="etat" role="status">Chargement…</p>
+    <nav id="choix" aria-label="Choisir un personnage"></nav>
+    <script type="module" src="/src/personnages/galerie.ts"></script>
+  </body>
+</html>

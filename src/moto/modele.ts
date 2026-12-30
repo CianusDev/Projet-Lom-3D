@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { Conducteur } from '../personnages/conducteur';
 import { MOTO, type EtatMoto } from './physique';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -143,6 +144,14 @@ export class ModeleMoto {
   private appui = 0;
   readonly phare = new THREE.SpotLight(0xfff0d0, 0, 45, 0.5, 0.65, 1.3);
   private angleRoues = 0;
+  /** Personnage détaillé, chargé après le début : il prend la place du conducteur en formes simples. */
+  private personnage: Conducteur | null = null;
+
+  accueillir(p: Conducteur): void {
+    this.personnage = p;
+    this.conducteur.visible = false;
+    this.caisse.add(p.racine);
+  }
 
   constructor() {
     const m = this.matieres;
@@ -284,7 +293,14 @@ export class ModeleMoto {
     // Le guidon affiché braque plus que l'angle physique, minuscule dès 30 km/h, pour que le geste se voie.
     const braquage = e.direction * (0.2 + 0.46 * Math.exp(-Math.abs(e.vitesse) / 7));
     this.guidon.rotation.y = -braquage;
-    this.poserMembres();
+    if (this.personnage) {
+      const poignee = (cote: number) => V(cote * 0.325, 0.16, 0.075).applyAxisAngle(HAUT, this.guidon.rotation.y).add(this.guidon.position);
+      this.personnage.poser({
+        poignees: [poignee(-1), poignee(1)], guidon: this.guidon.rotation.y, appui: this.appui,
+        regard: this.tete.rotation.y, penche: -this.tete.rotation.z, teteVisible: this.tete.visible,
+      });
+      this.personnage.racine.rotation.z = -e.inclinaison * 0.16;
+    } else this.poserMembres();
     this.conducteur.rotation.set(0, 0, -e.inclinaison * 0.16);
     this.angleRoues -= (e.vitesse * dt) / R;
     this.roueAvant.rotation.x = this.roueArriere.rotation.x = this.angleRoues;
