@@ -4,7 +4,7 @@
  */
 import type { PerspectiveCamera } from 'three';
 import { Vector3 } from 'three';
-import { ETALS, RUES, surRue } from './monde/plan';
+import { distanceMer, ETALS, PENTE, rivage, RUES, surRue } from './monde/plan';
 
 /** Le vendeur longe le Grand Marché, côté nord. */
 const TRAJET_VENDEUR = RUES.filter((r) => r.nom === 'Rue du Grand Marché')
@@ -31,13 +31,14 @@ export function pointsDeMarche(): { x: number; z: number }[] {
 const rampe = (h: number, a: number, b: number) => Math.min(1, Math.max(0, (h - a) / (b - a)));
 
 /** Animation de la rue selon l'heure et la pluie, de 0 à 1. */
-export function activite(heure: number, pluie: number): { marche: number; maquis: number; vendeur: number; nuit: number } {
+export function activite(heure: number, pluie: number): { marche: number; maquis: number; vendeur: number; nuit: number; mer: number } {
   const abri = 1 - 0.6 * pluie;
   return {
     marche: rampe(heure, 5.5, 8) * (1 - 0.75 * rampe(heure, 17.5, 19.5)) * (1 - rampe(heure, 20.5, 22)) * abri,
     maquis: rampe(heure, 10, 12) * (1 - rampe(heure, 22, 23.5)) * (1 - 0.3 * pluie),
     vendeur: rampe(heure, 9, 9.5) * (1 - rampe(heure, 18, 18.5)) * (pluie > 0.3 ? 0 : 1),
     nuit: Math.max(1 - rampe(heure, 5, 6.5), rampe(heure, 18, 20)) * (1 - 0.5 * pluie),
+    mer: 1,
   };
 }
 
@@ -64,11 +65,13 @@ function boucler(ctx: BaseAudioContext, b: AudioBuffer, fondu = 1.5): AudioBuffe
   return sortie;
 }
 
-interface Source { gain: GainNode; quoi: 'marche' | 'maquis' | 'nuit'; niveau: number }
+interface Source { gain: GainNode; quoi: 'marche' | 'maquis' | 'nuit' | 'mer'; niveau: number }
 
 export class SonsRue {
   private readonly sources: Source[] = [];
   private trompe: AudioBuffer | null = null;
+  /** La mer s'entend au point du rivage le plus proche. */
+  private vagues: PannerNode | null = null;
   private readonly vendeur: PannerNode;
   private readonly volumeVendeur: GainNode;
   private trajet = 20;
@@ -102,6 +105,8 @@ export class SonsRue {
     });
     const maquis = sons.get('maquis');
     if (maquis) this.boucle(boucler(this.ctx, maquis), 'maquis', 0.9, this.point(128, -57, 5));
+    const mer = sons.get('mer');
+    if (mer) this.boucle(boucler(this.ctx, mer), 'mer', 0.8, (this.vagues = this.point(0, 420, 14)));
     const nuit = sons.get('nuit');
     if (nuit) this.boucle(boucler(this.ctx, nuit), 'nuit', 0.55, null);
     this.trompe = sons.get('fan-milk') ?? null;
@@ -130,6 +135,12 @@ export class SonsRue {
     const t = this.ctx.currentTime;
     const l = this.ctx.listener;
     const p = camera.position;
+    if (this.vagues) {
+      // Le point du rivage en face du joueur, la côte étant oblique.
+      const e = Math.max(0, distanceMer(p.x, p.z)), x = p.x + e * Math.sqrt(1 - PENTE * PENTE);
+      this.vagues.positionX.setTargetAtTime(x, t, 0.1);
+      this.vagues.positionZ.setTargetAtTime(rivage(x), t, 0.1);
+    }
     camera.getWorldDirection(this.devant);
     const d = this.devant;
     if (l.positionX) {

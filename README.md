@@ -2,7 +2,7 @@
 
 Un jeu 3D dans le navigateur où l'on incarne un conducteur de zémidjan dans un quartier de Lomé.
 
-**État : monde vivant.** À pied ou à moto, au milieu de la circulation, dans un premier morceau du vrai quartier du Grand Marché, avec étals, cycle jour/nuit, pluie et sons de rue. Ce qui est réel ou inventé est détaillé dans [docs/WORLD_LOME.md](docs/WORLD_LOME.md). Pas encore de mission.
+**État : monde vivant.** À pied ou à moto, au milieu de la circulation, dans un kilomètre carré du vrai centre de Lomé, du Grand Marché à la plage, avec étals, cycle jour/nuit, pluie et sons de rue. Ce qui est réel ou inventé est détaillé dans [docs/WORLD_LOME.md](docs/WORLD_LOME.md). Pas encore de mission.
 
 ## Lancer le jeu
 
@@ -45,7 +45,9 @@ npm run dev
 | `outils/preparer-quartier.mjs` | Transforme les données de carte en `src/assets/quartier.json` |
 | `src/monde/plan.ts` | Rues, murs, sols, trous et obstacles ; aucune dépendance à three.js |
 | `src/monde/monuments.ts` | Grand Marché et cathédrale |
-| `src/monde/troncons.ts` | Découpe le décor en carrés et masque ce qui est loin |
+| `src/monde/troncons.ts`, `lointain.ts` | Chargement de la ville par morceaux, et ville vue de loin |
+| `src/monde/style.ts`, `facades.ts`, `batiments.ts` | Aspect de chaque bâtiment, façades, toits et clôtures |
+| `src/monde/decor.ts`, `objets.ts`, `mer.ts` | Étals, objets de rue, mer |
 | `src/personnages/peuplement.ts` | Qui se trouve où : étals, clients, groupes, trajets à pied ; aucune dépendance à three.js |
 | `src/personnages/index.ts` | Vie des personnages : horaires, marche, écart devant la moto |
 | `src/personnages/foule.ts` | Dessine toute la foule en quelques appels, animée par la carte graphique |

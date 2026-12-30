@@ -35,7 +35,7 @@ function lancer(): void {
   rendu.toneMapping = THREE.ACESFilmicToneMapping;
 
   const scene = new THREE.Scene();
-  const monde = creerMonde(scene);
+  const monde = creerMonde(scene, rendu);
   const ambiance = new Ambiance(scene, rendu);
   const modele = new ModeleMoto();
   const personnages = new Personnages(scene);
@@ -80,6 +80,9 @@ function lancer(): void {
 
   personnages.charger(modele).catch((erreur: unknown) => console.warn('Jeu lancé sans personnages', erreur));
 
+  // Le voisinage immédiat est construit avant l'accueil, le reste en roulant.
+  camera.objet.far = 2200;
+  monde.troncons.avancer(joueur.moto.x, joueur.moto.z, 900);
   let avant = { ...joueur.moto };
   const image = { ...joueur.moto };
   const pied = { x: 0, z: 0 };
@@ -318,7 +321,7 @@ function lancer(): void {
     rendu.render(scene, camera.objet);
   });
 
-  if (import.meta.env.DEV) Object.assign(window, { lome: { joueur, trafic, renduTrafic, carte, rendu, scene, camera, qualite, ambiance, TEMPS, pilotage, personnages } });
+  if (import.meta.env.DEV) Object.assign(window, { lome: { joueur, trafic, renduTrafic, carte, rendu, scene, camera, qualite, ambiance, TEMPS, pilotage, personnages, monde } });
 }
 
 function interpoler(sortie: EtatMoto, a: EtatMoto, b: EtatMoto, t: number): void {

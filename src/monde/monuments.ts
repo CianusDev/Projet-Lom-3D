@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three';
 import { choisir, deplacer, hasard } from '../outils';
-import { enseigne, poseFacade, type Lots } from './batiments';
+import { enseigne, placer, poseFacade, type Lots } from './facades';
 import type { Point } from './plan';
 
 export function grandMarche(lots: Lots, c: Point[]): void {
@@ -20,8 +20,7 @@ export function grandMarche(lots: Lots, c: Point[]): void {
   c.forEach((a, i) => {
     const b = c[(i + 1) % c.length]!;
     const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
-    m.matrice.copy(poseFacade(a[0] + dx / 2, a[1] + dz / 2, dz / l, -dx / l));
-    lots.details.matrice.copy(m.matrice);
+    placer(lots, poseFacade(a[0] + dx / 2, a[1] + dz / 2, dz / l, -dx / l));
     m.faces = 5;
     const n = Math.round(l / 5.2), lb = l / n;
     m.boite(0, H / 2 + NIV / 2, -1.6, l, H - NIV, 0.2, 0x5a5148);
@@ -46,7 +45,6 @@ export function grandMarche(lots: Lots, c: Point[]): void {
         m.eclat = 14;
         m.boite(x, 3.8, -1, 1.2, 0.05, 0.08, 0xfff4dc);
         m.eclat = 0;
-        lots.lueurs.matrice.copy(m.matrice);
         lots.lueurs.ajouter(new THREE.PlaneGeometry(lb, 4).rotateX(-Math.PI / 2), deplacer(x, 0.03, 1.4), 0xffffff);
       }
       for (let e = 1; e < N; e++) {
@@ -72,11 +70,11 @@ export function grandMarche(lots: Lots, c: Point[]): void {
       enseigne(lots, 0, x, H + 1.7, 0.49, 16.6, 2.3, 0.6);
     }
   });
-  m.matrice.identity();
+  placer(lots, new THREE.Matrix4());
   m.ajouter(new THREE.ShapeGeometry(new THREE.Shape(c.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2), deplacer(0, H + 0.2, 0), 0xb7b0a4);
   // Cages d'escalier et lanterneaux sur le toit.
   const cx = (c[0]![0] + c[2]![0]) / 2, cz = (c[0]![1] + c[2]![1]) / 2;
-  m.matrice.copy(poseFacade(cx, cz, 0.456, 0.89));
+  placer(lots, poseFacade(cx, cz, 0.456, 0.89));
   for (const x of [-56, -20, 20, 56]) m.boite(x, H + 1.8, 0, 7, 3.2, 9, beton, sombre);
 }
 
@@ -94,10 +92,10 @@ function ogive(l: number, h: number): THREE.BufferGeometry {
 
 export function cathedrale(lots: Lots): void {
   const m = lots.murs;
-  const rouge = 0x93503f, clair = 0xa86250, blanc = 0xf3f1ea, tole = 0x4d8a58, vitre = 0x3a3128, fleche = 0x8a4a38;
+  const rouge = 0xa65c4d, clair = 0xb8705f, blanc = 0xf3f1ea, tole = 0x4d8a58, vitre = 0x3a3128, fleche = 0x8a4a38;
   const L = 40, TOUR = 4.6, XT = 5.4, ZT = -2.5, CORNICHE = 18.6;
   // Façade nord au milieu de l'arête plate du plan ; le corps part vers le sud.
-  m.matrice.copy(poseFacade(101.3, 59, -0.3, -0.954));
+  placer(lots, poseFacade(101.3, 59, -0.3, -0.954));
   m.faces = 6;
 
   /** Dessine sur une face verticale : x le long du mur, e en avant du mur. */
