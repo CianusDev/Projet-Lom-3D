@@ -10,9 +10,11 @@ import { BATIMENTS, champLibre, champMurs, dansPolygone, lireChamp, NX, NZ, PAS_
 import { NB_ENSEIGNES, textureEnduit, textureEnseignes, textureLueur, uvEnseigne } from './textures';
 import { cleTroncon, ombres, type Troncons } from './troncons';
 
-const MURS = [0xe8d3a6, 0xd9b27a, 0xf0e6d2, 0xa9c4b4, 0xe2a98a, 0x9fbcd0, 0xd8cfc0, 0xe6c35c, 0xc98f74, 0xc4cfa6, 0xefe9dd, 0xb9b3a8, 0xd8b7a0, 0x8fb0a8];
+/** Crème, jaune et béton brut dominent, comme sur les photos du quartier. */
+const BETON = 0xa8a196;
+const MURS = [0xefe4c8, 0xefe4c8, 0xe9d49a, 0xe3cb7e, 0xdcbd62, 0xf0e9da, 0xeee9df, 0xd8cdb6, 0xd8cdb6, BETON, BETON, BETON, 0xd9a07c, 0xb5674c, 0xa9c4b4, 0xa3bccb];
 const VOLETS = [0x2f5d8c, 0x2e6b4f, 0x7d3b2a, 0x6d6f70, 0x9a5a2c, 0x3d6f7a, 0x8c9396, 0xb0482e];
-const TOLES = [0x9a7a63, 0x8d8f8e, 0x7f4c38, 0xa9a49a];
+const TOLES = [0x8a4f38, 0x9c6247, 0x7d4a38, 0x8f6a55, 0x93989a, 0xa9adad, 0x858a8c, 0x3f6fb0];
 const BACHES = [0x2f6fb5, 0x2f6fb5, 0x2a8a5e, 0xd9702a, 0xc9b99a];
 const MARCHANDISES = [0xd8412f, 0xf2b632, 0x2f77b5, 0x3c9a5f, 0xefe6d5, 0xd96c9c, 0xe07b2c];
 export const POUSSIERE = 0xa87850;
@@ -73,7 +75,10 @@ function devanture(lots: Lots, l: number, s: Style, r: () => number): void {
     enseigne(lots, 1 + Math.floor(r() * (NB_ENSEIGNES - 1)), 0, y, 0.13, le, he, r() < 0.6 ? 0.55 : 0.04);
   }
   const auvent = r();
-  if (auvent < 0.5) {
+  if (auvent < 0.22) {
+    // Longue dalle de béton en avancée, comme le vieux bâtiment en face de la cathédrale.
+    m.boite(0, linteau - 0.1, 0.9, l, 0.42, 1.9, 0x8f887d, 0x6f685e);
+  } else if (auvent < 0.5) {
     const tole = choisir(r, TOLES);
     m.motif = 0;
     m.boite(0, linteau - 0.16, 0.62, l - 0.2, 0.05, 1.35, tole, tole, 0.2);
@@ -174,10 +179,12 @@ function toiture(lots: Lots, c: Point[], h: number, s: Style, aire: number, r: (
   m.matrice.identity();
   const contour = c.map(([x, z]) => new THREE.Vector2(x, -z));
   const g = new THREE.ShapeGeometry(new THREE.Shape(contour)).rotateX(-Math.PI / 2);
-  const petit = s.etages === 0 && aire < 70;
-  m.motif = petit ? 0 : 0;
+  // La tôle ondulée, souvent rouillée, couvre la plupart des bâtiments bas.
+  const petit = s.etages === 0 && (aire < 90 || r() < 0.7);
+  m.motif = petit ? 1 : 0;
   m.ajouter(g, deplacer(0, h, 0), petit ? choisir(r, TOLES) : 0xa39c90);
   const cx = c.reduce((t, p) => t + p[0], 0) / c.length, cz = c.reduce((t, p) => t + p[1], 0) / c.length;
+  m.motif = 0;
   if (petit || !dansPolygone(cx, cz, c)) return;
   m.faces = 5;
   if (r() < 0.35) {
@@ -210,7 +217,7 @@ function batiment(lots: Lots, c: Point[], graine: number): void {
   const mur = choisir(r, MURS);
   const s: Style = {
     mur, clair: new THREE.Color(mur).lerp(new THREE.Color(0xffffff), 0.45).getHex(), sombre: teinte(mur, 0.6).getHex(), volet: choisir(r, VOLETS),
-    etages: aire < 35 ? 0 : aire < 80 ? choisir(r, [0, 0, 1]) : choisir(r, [0, 1, 1, 2, 2, 3]),
+    etages: aire < 50 ? 0 : aire < 110 ? choisir(r, [0, 0, 0, 1]) : choisir(r, [0, 0, 0, 1, 1, 2, 2, 3]),
     rdc: aire < 80 ? 3.4 : 4.1,
   };
   const h = s.rdc + s.etages * NIVEAU;

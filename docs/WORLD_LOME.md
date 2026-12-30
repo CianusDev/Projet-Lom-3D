@@ -14,14 +14,17 @@
 | Tracé et noms des rues | Réel | OpenStreetMap |
 | Contours des 522 bâtiments | Réel, à quelques mètres près | OpenStreetMap, Google Open Buildings, Microsoft, via Overture Maps |
 | Position de certains murs | Corrigée | Bâtiments qui mordaient sur une rue, écartés de 2,5 m au plus |
-| Largeur des rues, pavés ou terre quand OSM ne dit rien | Estimé | Selon l'importance de la rue |
+| Largeur des rues, revêtement quand OSM ne dit rien | Estimé | Selon l'importance de la rue ; sol gris lisse sur la photo de 2017 |
 | Grand Marché : emprise | Réel | OpenStreetMap |
 | Grand Marché : quatre niveaux, façades | Approximatif | La presse parle de quatre ou cinq niveaux ; aucune image de la façade finale utilisée |
-| Cathédrale : emprise, style, brique rouge, flèches | Réel dans l'ensemble | Plan OSM et descriptions écrites |
-| Cathédrale : hauteurs, ouvertures, parvis | Approximatif | À corriger d'après photos |
-| Hauteur, couleur et façade des autres bâtiments | Inventé | Aucune donnée |
+| Cathédrale : emprise, clochers, flèches ajourées, horloge, toit vert, couleurs | Réel dans l'ensemble | Plan OSM et photo de 2017 |
+| Cathédrale : mesures exactes, bas de la façade, chevet, parvis | Approximatif | Masqués ou absents sur la photo |
+| Couleurs des murs, toits de tôle, parasols délavés | Inspiré du réel | Photos du marché, 2017 et 2019 ; répartis au hasard |
+| Hauteur et façade des autres bâtiments | Inventé | Aucune donnée |
 | Commerces et enseignes | Inventé | Aucun nom réel n'est repris volontairement |
 | Étals, poteaux, arbres, clôtures, nids-de-poule | Inventé | Placés par le code le long des vraies rues |
+
+Photos utilisées : voir `CREDITS.md`.
 
 ## Sources écrites
 

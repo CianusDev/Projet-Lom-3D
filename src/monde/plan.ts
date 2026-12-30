@@ -22,7 +22,7 @@ export const RUES: Rue[] = (donnees.rues as { p: Point[]; nom?: string; type: st
   const revetement: Revetement =
     r.surface === 'paved' ? (r.type === 'residential' || r.type === 'service' ? 'pavés' : 'bitume')
     : r.surface ? 'terre'
-    : grande ? 'pavés' : 'terre';
+    : grande ? 'bitume' : 'terre'; // les photos du marché montrent un sol gris lisse
   return { p: r.p, nom: r.nom, demi: DEMI_LARGEUR[r.type] ?? 3, revetement, service: r.type === 'service' };
 });
 

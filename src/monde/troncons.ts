@@ -26,7 +26,7 @@ export class Troncons {
   /** Répartit des objets répétés : une instance par élément, un lot par carré. */
   instances<T extends { x: number; z: number }>(
     liste: readonly T[], forme: THREE.BufferGeometry, materiau: THREE.Material,
-    pose: (t: T) => THREE.Matrix4, regler?: (m: THREE.InstancedMesh) => void, de = 0, a = Infinity,
+    pose: (t: T) => THREE.Matrix4, regler?: (m: THREE.InstancedMesh, ici: T[]) => void, de = 0, a = Infinity,
   ): void {
     const parCle = new Map<string, T[]>();
     for (const t of liste) {
@@ -37,7 +37,7 @@ export class Troncons {
       const m = new THREE.InstancedMesh(forme, materiau, ici.length);
       ici.forEach((t, i) => m.setMatrixAt(i, pose(t)));
       m.computeBoundingSphere();
-      regler?.(m);
+      regler?.(m, ici);
       this.ajouter(k, m, de, a);
     }
   }

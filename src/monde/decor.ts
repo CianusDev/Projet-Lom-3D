@@ -8,28 +8,37 @@ import { ombres, type Troncons } from './troncons';
 /** Distance au-delà de laquelle un étal passe en version simple, en mètres. */
 const DETAIL = 18;
 
-const TOILES: [number, number][] = [[0xc9321f, 0xf5efe0], [0x1d5fa8, 0xf2c230], [0x1f8a5a, 0xf5efe0], [0xe2791c, 0x2c5f94], [0xd64a86, 0xf7dc6a]];
+/** Toiles délavées par le soleil, d'après une photo du marché : beaucoup de crème, un peu de couleur. */
+const TOILES = [0xe9e2cf, 0xe9e2cf, 0xddd3b8, 0xf1eee6, 0xcfc4a6, 0xb9d0d6, 0x9dbccb, 0xe3a79c, 0xe08a5e, 0xc9473c, 0x7f8790, 0xa98d68];
 const place = (x: number, y: number, z: number, e = 1) => new THREE.Matrix4().makeScale(e, e, e).setPosition(x, y, z);
 
-function parasol(lot: Lot, [a, b]: [number, number]): void {
-  lot.eclat = 0;
-  lot.ajouter(new THREE.CylinderGeometry(0.022, 0.022, 2.5, 7), place(0.25, 1.25, -0.25), 0xb9b2a6);
-  lot.ajouter(new THREE.CylinderGeometry(0.2, 0.24, 0.14, 10), place(0.25, 0.07, -0.25), 0x8f887c);
-  // Huit pans de couleurs alternées, avec un rabat ; une faible lueur rend la toile translucide la nuit.
-  lot.eclat = 0.35;
+/** Toile à part, pour que chaque parasol ait sa couleur. Une faible lueur la rend translucide la nuit. */
+function toile(): Lot {
+  const lot = new Lot();
+  lot.eclat = 0.2;
+  const R = 1.62;
   for (let k = 0; k < 8; k++) {
-    const a0 = (k / 8) * 2 * Math.PI, a1 = ((k + 1) / 8) * 2 * Math.PI;
-    const p = (an: number, r: number, y: number) => [0.25 + Math.cos(an) * r, y, -0.25 + Math.sin(an) * r];
+    const a0 = (k / 8) * 2 * Math.PI, a1 = ((k + 1) / 8) * 2 * Math.PI, am = (a0 + a1) / 2;
+    const p = (an: number, r: number, y: number) => [Math.cos(an) * r, y, Math.sin(an) * r];
+    // La toile se creuse entre les baleines et le bord pend.
+    const h = [0, 0.56, 0], i0 = p(a0, R * 0.55, 0.36), i1 = p(a1, R * 0.55, 0.36), b0 = p(a0, R, 0), b1 = p(a1, R, 0), bm = p(am, R * 0.9, -0.03);
+    const c0 = p(a0, R + 0.02, -0.12), c1 = p(a1, R + 0.02, -0.12), cm = p(am, R * 0.91, -0.19);
     const g = new THREE.BufferGeometry();
-    const h = [0.25, 2.62, -0.25];
     g.setAttribute('position', new THREE.Float32BufferAttribute([
-      ...h, ...p(a1, 1.4, 2.14), ...p(a0, 1.4, 2.14),
-      ...p(a0, 1.4, 2.14), ...p(a1, 1.4, 2.14), ...p(a0, 1.43, 1.98),
-      ...p(a1, 1.4, 2.14), ...p(a1, 1.43, 1.98), ...p(a0, 1.43, 1.98),
-    ], 3));
+      h, i1, i0, i0, i1, bm, i0, bm, b0, i1, b1, bm, b0, bm, c0, bm, cm, c0, bm, b1, cm, b1, c1, cm,
+    ].flat(), 3));
     g.computeVertexNormals();
-    lot.ajouter(g, new THREE.Matrix4(), k % 2 ? a : b);
+    lot.ajouter(g, new THREE.Matrix4(), k % 4 === 0 ? 0xd9d2c6 : k % 2 ? 0xffffff : 0xf1ece2);
   }
+  return lot;
+}
+
+function mat(lot: Lot): void {
+  lot.eclat = 0;
+  lot.ajouter(new THREE.CylinderGeometry(0.022, 0.026, 2.75, 6), place(0.25, 1.37, -0.25), 0x8d7a62);
+  // Un vieux pneu lesté tient le pied.
+  lot.ajouter(new THREE.TorusGeometry(0.24, 0.085, 6, 12).rotateX(Math.PI / 2), place(0.25, 0.09, -0.25), 0x2a2826);
+  lot.ajouter(new THREE.CylinderGeometry(0.2, 0.2, 0.1, 8), place(0.25, 0.06, -0.25), 0x8f887c);
 }
 
 function pyramide(lot: Lot, x: number, z: number, y: number, rayon: number, couleur: number, r: () => number): void {
@@ -50,7 +59,7 @@ function bassine(lot: Lot, x: number, y: number, z: number, couleur: number, con
 function etal(sorte: number, simple = false): Lot {
   const lot = new Lot();
   const r = hasard(700 + sorte);
-  parasol(lot, TOILES[sorte % TOILES.length]!);
+  mat(lot);
   lot.eclat = 0.75;
   const haut = 0.74;
   const bois = 0x80583a;
@@ -83,7 +92,13 @@ function etal(sorte: number, simple = false): Lot {
     for (let i = 0; i < 5; i++) for (const z of [-0.12, 0.3]) for (let k = 0; k < 6; k++) {
       lot.boite(-0.68 + i * 0.34 + (r() - 0.5) * 0.02, haut + 0.02 + k * 0.045, z, 0.29, 0.04, 0.34, choisir(r, motifs));
     }
-    for (let i = 0; i < 5; i++) lot.boite(-0.72 + i * 0.36, 1.68, -0.42, 0.33, 0.95, 0.015, choisir(r, motifs));
+    // Vêtements pendus sur deux rangs.
+    for (let i = 0; i < 6; i++) {
+      const x = -0.78 + i * 0.31, c = choisir(r, [...motifs, 0xf4f1ea, 0xf4f1ea, 0x25282c]), h = 0.5 + r() * 0.3;
+      lot.boite(x, 2.02 - h / 2, -0.42, 0.24, h, 0.03, c);
+      lot.boite(x, 1.93, -0.42, 0.31, 0.14, 0.035, c);
+      lot.boite(x + 0.05, 1.12, -0.46, 0.27, 0.5, 0.03, choisir(r, motifs));
+    }
     lot.boite(0, 2.16, -0.42, 1.9, 0.03, 0.03, bois);
     for (const x of [-0.93, 0.93]) lot.boite(x, 1.08, -0.42, 0.04, 2.16, 0.04, bois);
   } else {
@@ -103,6 +118,15 @@ function etal(sorte: number, simple = false): Lot {
 
 export function creerDecor(troncons: Troncons): void {
   const materiau = materiauDecor({ side: THREE.DoubleSide });
+  const t = hasard(77);
+  troncons.instances(ETALS, toile().geometrie(), materiau, (e) => {
+    const c = Math.cos(e.angle), n = Math.sin(e.angle), haut = 2.05 + t() * 0.22;
+    return new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler((t() - 0.5) * 0.16, t() * 6.3, (t() - 0.5) * 0.16))
+      .setPosition(e.x + 0.25 * c - 0.25 * n, haut, e.z - 0.25 * n - 0.25 * c);
+  }, (m, ici) => {
+    ici.forEach((_, i) => m.setColorAt(i, new THREE.Color(choisir(t, TOILES)).multiplyScalar(0.86 + t() * 0.14)));
+    ombres(m);
+  });
   for (let s = 0; s < 4; s++) {
     const ici = ETALS.filter((e) => e.sorte === s);
     const pose = (e: { x: number; z: number; angle: number }) => new THREE.Matrix4().makeRotationY(e.angle).setPosition(e.x, 0, e.z);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { avancer, MOTO, nouvelEtat, type Commandes, type EtatMoto } from '../src/moto/physique';
-import { DEPART, ETALS, marge, margeFacades, PAVES, RUES, SABLE, solEn, surRue, ZONE, type Rue } from '../src/monde/plan';
+import { BITUME, DEPART, ETALS, marge, margeFacades, RUES, SABLE, solEn, surRue, ZONE, type Rue } from '../src/monde/plan';
 
 const DT = 1 / 120;
 const rien: Commandes = { gaz: 0, frein: 0, direction: 0 };
@@ -59,7 +59,7 @@ describe('moto', () => {
   it('freine plus long sur la terre que sur les pavés', () => {
     const piste = RUES.find((r) => r.revetement === 'terre' && !r.service && surRue(r, 40))!;
     const terre = poser(piste, 20);
-    expect(solEn(DEPART.x, DEPART.z)).toBe(PAVES);
+    expect(solEn(DEPART.x, DEPART.z)).toBe(BITUME);
     expect(solEn(terre.x, terre.z)).toBe(SABLE);
     expect(distanceArret(terre)).toBeGreaterThan(distanceArret(nouvelEtat()) * 1.2);
   });

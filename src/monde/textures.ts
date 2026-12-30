@@ -192,9 +192,9 @@ export function textureEnseignes(): THREE.CanvasTexture {
 export function textureBitume(): THREE.CanvasTexture {
   return toile(512, 512, (c) => {
     const r = hasard(37);
-    c.fillStyle = '#6d6963';
+    c.fillStyle = '#85807a';
     c.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 60; i++) tache(c, 512, r() * 512, r() * 512, 20 + r() * 80, choisir(r, ['rgba(50,47,44,.22)', 'rgba(140,130,118,.18)']));
+    for (let i = 0; i < 60; i++) tache(c, 512, r() * 512, r() * 512, 20 + r() * 80, choisir(r, ['rgba(70,66,62,.2)', 'rgba(165,154,140,.2)']));
     for (let i = 0; i < 1600; i++) {
       c.fillStyle = choisir(r, ['rgba(150,144,134,.35)', 'rgba(38,36,34,.4)']);
       c.fillRect(r() * 512, r() * 512, 1 + r() * 2, 1 + r() * 2);

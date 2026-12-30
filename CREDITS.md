@@ -27,7 +27,17 @@ Modifications : extraits découpés, passés en mono, mis à niveau et mélangé
 |---|---|---|---|
 | `src/assets/quartier.json` | Rues et contours de bâtiments, positions en partie corrigées | © contributeurs [OpenStreetMap](https://www.openstreetmap.org/copyright), [Overture Maps Foundation](https://overturemaps.org), Google Open Buildings (CC BY 4.0), Microsoft (ODbL) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 
-Ce fichier dérivé reste sous ODbL : toute version modifiée doit être partagée sous la même licence. Aucune photo n'est importée. Le décor, la moto, leurs textures, le bruit du moteur, le klaxon et la pluie sont produits par le code du projet, et les noms des enseignes sont inventés.
+Ce fichier dérivé reste sous ODbL : toute version modifiée doit être partagée sous la même licence. Aucune photo n'est incluse dans le jeu. Le décor, la moto, leurs textures, le bruit du moteur, le klaxon et la pluie sont produits par le code du projet, et les noms des enseignes sont inventés.
+
+### Photos de référence
+
+Regardées pour modeler le quartier, sans en reprendre l'image.
+
+| Photo | Auteur | Licence | A servi pour |
+|---|---|---|---|
+| [Lomé Grand Marché with the Cathédrale du Sacré Coeur](https://commons.wikimedia.org/wiki/File:Lom%C3%A9_Grand_March%C3%A9_with_the_Cath%C3%A9drale_du_Sacr%C3%A9_Coeur_%2833592985581%29.jpg) | Dan Sloan | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/) | Cathédrale, vêtements pendus, auvent de béton, sol |
+| [Lomé Grand Market in full swing](https://commons.wikimedia.org/wiki/File:Lom%C3%A9_Grand_Market_in_full_swing.jpg) | Francisco Anzola | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | Parasols, toits de tôle, couleurs des murs |
+| [Aboukey photo7](https://commons.wikimedia.org/wiki/File:Aboukey_photo7.jpg) | Aboukey | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Immeubles en béton brut |
 
 ## Personnages
 
